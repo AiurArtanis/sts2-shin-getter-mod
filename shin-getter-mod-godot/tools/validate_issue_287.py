@@ -110,6 +110,25 @@ class Issue287SourceContracts(unittest.TestCase):
         self.assertNotRegex(source, r"action\.State\s*=")
         self.assertNotIn("GameActionState.Canceled", source)
 
+    def test_manual_annotations_preserves_ritsulib_payment(self):
+        source = read("Patches/ShinGetterAnnotationsPreparationPatch.cs")
+        for marker in (
+            '[HarmonyAfter("com.ritsukage.sts2-RitsuLib.framework-core")]',
+            'method.Name == "SpendResourcesWithHandSemantics"',
+            'method.DeclaringType?.FullName == "STS2RitsuLib.CardPiles.ModExtraHandPlayCoordinator"',
+            'method.DeclaringType.Assembly.GetName().Name == "STS2-RitsuLib.Runtime"',
+            "method.IsStatic",
+            "method.ReturnType == typeof(Task<(int, int)>)",
+            "cardType == typeof(CardModel)",
+            "spendCalls.Length != 1 || playCalls != 1",
+            "OpCodes.Ldftn, (MethodInfo)instruction.operand",
+            "OpCodes.Newobj, PaymentDelegateConstructor",
+            "static card => card.SpendResources()",
+            "PrepareAnnotationsResources(annotations, action, spendResources)",
+            ": spendResources(card);",
+        ):
+            self.assertIn(marker, source)
+
     def test_welcome_async_owner(self):
         source = read("Patches/ShinGetterMerchantReactionPatch.cs")
         self.assertIn("nameof(NMerchantInventory.ShowOpenInventory)", source)

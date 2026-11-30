@@ -402,7 +402,9 @@ def content_contracts():
             "manual cancellation must not invalidate an already executing native action")
     preparing = body(preparation, "private static async Task<(int, int)> PrepareAnnotationsResources(")
     require(preparing.index("await annotations.PrepareManualPlay(context)") < preparing.index("card.CanPlay(")
-            < preparing.index("await card.SpendResources()"), "manual choice must precede native recheck and cost")
+            < preparing.index("await spendResources(card)"), "manual choice must precede native recheck and cost")
+    require(preparing.count("spendResources(card)") == 1 and "card.SpendResources()" not in preparing,
+            "confirmed Annotations must call the effective payment once, not bypass a modded payment")
     require("Hook.AfterCardPlayed" not in preparation and "Hook.BeforeCardPlayed" not in preparation,
             "do not replace global card hooks")
     upgrades = body(changes, "internal static void ChangeUpgradeLevels(")
