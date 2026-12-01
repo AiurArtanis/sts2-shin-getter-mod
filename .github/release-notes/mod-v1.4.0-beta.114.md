@@ -14,6 +14,7 @@
 - 修复混合角色联机在「审判」的真盖塔路线挑战三骑士时卡住的问题，并修正「多尼斯异鸟巢」真盖塔路线的开战同步。
 - 购买良好市民证仍需付费，但不再消耗本幕的零元购资格。
 - 修复获得菲涅耳透镜后，部分新获得、符合条件且直接提供格挡的真盖塔技能牌没有获得「灵巧」附魔的问题。
+- 修复RitsuLib的兼容性问题
 
 ### QoL / 平衡性
 
@@ -37,6 +38,7 @@ Targets game 0.114.0 Beta (minimum 0.114.0). Do not mix these files with the sta
 - Fixed a mixed-character multiplayer stall when challenging the three knights on Shin Getter's route in The Trial, and fixed combat-start synchronization on Shin Getter's route in Byrdonis Nest.
 - Buying the Good Citizen Card still costs gold and no longer uses up that act's free purchase.
 - Fixed some eligible Shin Getter skills that directly grant Block not gaining Nimble when acquired after Fresnel Lens.
+- Fixed a compatibility issue with RitsuLib.
 
 ### QoL / Balance
 
@@ -60,6 +62,7 @@ Targets game 0.114.0 Beta (minimum 0.114.0). Do not mix these files with the sta
 - 異なるキャラクターで組んだマルチプレイで、「裁判」の真ゲッター分岐から三騎士戦に進めなくなる不具合を修正。「ビャードニスの巣」の真ゲッター分岐で戦闘を開始する際の同期も修正しました。
 - 良き市民証の購入には引き続きゴールドが必要ですが、その購入で同じ章の無料購入枠を消費しなくなりました。
 - フレネルレンズ入手後に新たに入手した、ブロックを直接得る一部の対象となる真ゲッターのスキルに「身軽」が付かない不具合を修正。
+- RitsuLib との互換性の問題を修正しました。
 
 ### QoL / バランス
 
@@ -72,7 +75,7 @@ Targets game 0.114.0 Beta (minimum 0.114.0). Do not mix these files with the sta
 ## Package Contract
 
 - Target: game `0.114.0 Beta`; manifest version `v1.4.0-beta.114`, minimum game version `0.114.0`.
-- Beta source tag: `mod-v1.4.0-beta.114`.
+- Beta source tag: `mod-v1.4.0-beta.114-hotfix.1`.
 - Beta archive: `shin-getter-mod-v1.4.0-beta.114.zip`.
 - Archive root: `ShinGetterMod.dll`, `ShinGetterMod.pck`, `ShinGetterMod.json`, `mod_image.png`.
 - [Download the 114 Beta archive](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip) from the v1.4.0 Release.

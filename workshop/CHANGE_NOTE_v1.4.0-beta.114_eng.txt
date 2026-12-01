@@ -9,6 +9,7 @@ Bug Fixes:
 - Fixed a mixed-character multiplayer stall when challenging the three knights on Shin Getter's route in The Trial, and fixed combat-start synchronization on Shin Getter's route in Byrdonis Nest.
 - Buying the Good Citizen Card still costs gold and no longer uses up that act's free purchase.
 - Fixed some eligible Shin Getter skills that directly grant Block not gaining Nimble when acquired after Fresnel Lens.
+- Fixed a compatibility issue with RitsuLib.
 
 QoL / Balance:
 - Sped up Change Attack's transformation sequence. Spirit Commands now show the Ki icon and required amount alongside their existing card type.
