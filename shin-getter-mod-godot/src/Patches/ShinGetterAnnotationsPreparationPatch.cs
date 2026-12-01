@@ -20,9 +20,10 @@ using ShinGetterMod.Models.Cards;
 
 namespace ShinGetterMod.Patches;
 
-// Two call-site adapters in the native manual action. The original action and
-// OnPlayWrapper still own spending, replay count, history, hooks and result piles.
+// Two call-site adapters in the native manual action. Keep the payment selected
+// by earlier transpilers so it still owns the native and modded resource hooks.
 [HarmonyPatch]
+[HarmonyAfter("com.ritsukage.sts2-RitsuLib.framework-core")]
 internal static class ShinGetterAnnotationsPreparationPatch
 {
     private static readonly MethodInfo NativeSpend = AccessTools.Method(typeof(CardModel), nameof(CardModel.SpendResources));
@@ -30,6 +31,10 @@ internal static class ShinGetterAnnotationsPreparationPatch
     private static readonly MethodInfo PrepareSpend = AccessTools.Method(typeof(ShinGetterAnnotationsPreparationPatch), nameof(PrepareResources));
     private static readonly MethodInfo PlayPrepared = AccessTools.Method(typeof(ShinGetterAnnotationsPreparationPatch), nameof(PlayPreparedCard));
     private static readonly PropertyInfo ActionChoiceContext = AccessTools.Property(typeof(PlayCardAction), nameof(PlayCardAction.PlayerChoiceContext));
+    private static readonly Func<CardModel, Task<(int, int)>> NativePayment = static card => card.SpendResources();
+    private static readonly FieldInfo NativePaymentField = AccessTools.Field(typeof(ShinGetterAnnotationsPreparationPatch), nameof(NativePayment));
+    private static readonly ConstructorInfo PaymentDelegateConstructor =
+        AccessTools.Constructor(typeof(Func<CardModel, Task<(int, int)>>), new[] { typeof(object), typeof(IntPtr) });
 
     private static MethodBase TargetMethod()
     {
@@ -42,8 +47,12 @@ internal static class ShinGetterAnnotationsPreparationPatch
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
         var code = instructions.ToList();
-        if (code.Count(i => i.Calls(NativeSpend)) != 1 || code.Count(i => i.Calls(NativePlay)) != 1)
-            throw new InvalidOperationException("Annotations preparation requires one native SpendResources and OnPlayWrapper call.");
+        var spendCalls = code.Where(IsSupportedPaymentCall).ToArray();
+        int playCalls = code.Count(i => i.Calls(NativePlay));
+        if (spendCalls.Length != 1 || playCalls != 1)
+            throw new InvalidOperationException(
+                $"Annotations preparation requires one supported payment and one native play call: payment={spendCalls.Length}, play={playCalls}.");
+        CodeInstruction spend = spendCalls[0];
         FieldInfo actionField = original.DeclaringType!.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .Single(f => f.FieldType == typeof(PlayCardAction));
         foreach (CodeInstruction instruction in code)
@@ -56,14 +65,36 @@ internal static class ShinGetterAnnotationsPreparationPatch
                 yield return call;
                 continue;
             }
-            if (!instruction.Calls(NativeSpend)) { yield return instruction; continue; }
+            if (!ReferenceEquals(instruction, spend)) { yield return instruction; continue; }
             var loadState = new CodeInstruction(OpCodes.Ldarg_0);
             loadState.labels.AddRange(instruction.labels);
             loadState.blocks.AddRange(instruction.blocks);
             yield return loadState;
             yield return new CodeInstruction(OpCodes.Ldfld, actionField);
+            if (instruction.Calls(NativeSpend))
+                yield return new CodeInstruction(OpCodes.Ldsfld, NativePaymentField);
+            else
+            {
+                // The RitsuLib adapter is static and takes the same card already on the stack.
+                yield return new CodeInstruction(OpCodes.Ldnull);
+                yield return new CodeInstruction(OpCodes.Ldftn, (MethodInfo)instruction.operand);
+                yield return new CodeInstruction(OpCodes.Newobj, PaymentDelegateConstructor);
+            }
             yield return new CodeInstruction(OpCodes.Call, PrepareSpend);
         }
+    }
+
+    private static bool IsSupportedPaymentCall(CodeInstruction instruction)
+    {
+        if (instruction.Calls(NativeSpend)) return true;
+        return instruction.opcode == OpCodes.Call
+            && instruction.operand is MethodInfo method
+            && method.IsStatic
+            && method.Name == "SpendResourcesWithHandSemantics"
+            && method.DeclaringType?.FullName == "STS2RitsuLib.CardPiles.ModExtraHandPlayCoordinator"
+            && method.DeclaringType.Assembly.GetName().Name == "STS2-RitsuLib.Runtime"
+            && method.ReturnType == typeof(Task<(int, int)>)
+            && method.GetParameters() is [{ ParameterType: var cardType }] && cardType == typeof(CardModel);
     }
 
     private static Task PlayPreparedCard(CardModel card, PlayerChoiceContext context, Creature? target,
@@ -75,14 +106,16 @@ internal static class ShinGetterAnnotationsPreparationPatch
         return card.OnPlayWrapper(context, target, isAutoPlay, resources, skipCardPileVisuals);
     }
 
-    private static Task<(int, int)> PrepareResources(CardModel card, PlayCardAction action)
+    private static Task<(int, int)> PrepareResources(CardModel card, PlayCardAction action,
+        Func<CardModel, Task<(int, int)>> spendResources)
     {
         return card is SGC_Annotations annotations
-            ? PrepareAnnotationsResources(annotations, action)
-            : card.SpendResources();
+            ? PrepareAnnotationsResources(annotations, action, spendResources)
+            : spendResources(card);
     }
 
-    private static async Task<(int, int)> PrepareAnnotationsResources(SGC_Annotations annotations, PlayCardAction action)
+    private static async Task<(int, int)> PrepareAnnotationsResources(SGC_Annotations annotations, PlayCardAction action,
+        Func<CardModel, Task<(int, int)>> spendResources)
     {
         CardModel card = annotations;
         var context = new GameActionPlayerChoiceContext(action);
@@ -99,7 +132,7 @@ internal static class ShinGetterAnnotationsPreparationPatch
                 RestorePreparationPresentation(card, action);
                 return (0, 0);
             }
-            return await card.SpendResources();
+            return await spendResources(card);
         }
         catch
         {
