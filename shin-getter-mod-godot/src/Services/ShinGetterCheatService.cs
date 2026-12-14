@@ -5,12 +5,15 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.DevConsole;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Nodes.Debug;
 using MegaCrit.Sts2.Core.Runs;
 using ShinGetterMod.Audio;
 using ShinGetterMod.Models.Characters;
@@ -58,6 +61,19 @@ internal static class ShinGetterCheatService
             state.Running = false;
             Log.Error($"ShinGetter cheat activation could not be reserved: {ex}");
             return new(false, "Could not reserve this activation. No cheat effects were applied.");
+        }
+        // Execute starts synchronously. Wait for the actual winner of the network
+        // queue, then dismiss only that player's console before the first effect.
+        try
+        {
+            if (LocalContext.IsMe(owner) && RunManager.Instance.NetService.Type != NetGameType.Replay
+                && NDevConsole.IsConsoleVisible)
+                NDevConsole.Instance.HideConsole();
+        }
+        catch (Exception ex)
+        {
+            // A local UI failure must not strand the claim or desync the action.
+            Log.Error($"ShinGetter could not dismiss the cheat console: {ex}");
         }
         return new(Execute(owner, combat, state), true,
             "Defying physics. Multiplayer activations are shared once per run.");

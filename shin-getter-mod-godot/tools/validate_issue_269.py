@@ -24,13 +24,21 @@ def activation_contract(text):
     for fragment in ("owner?.Character is not ShinGetter", "owner.PlayerCombatState == null",
                      "!IsActive(owner, combat)", "owner.Creature.GetPower<SGP_Seal>() != null"):
         has(activate, fragment, "Invalid context must reject before effects")
-    ordered(activate, ["bool multiplayer = run.Players.Count > 1;",
+    ordered(activate, ["if (state.Running)", "bool multiplayer = run.Players.Count > 1;",
                        "multiplayer && run.Modifiers.Any(modifier => modifier is SGM_PhysicsOverride)",
                        "state.Running = true;", "if (multiplayer)",
                        "ModelDb.Modifier<SGM_PhysicsOverride>().ToMutable()",
                        "marker.OnRunCreated(run);", "run.AddModifierDebug(marker);",
+                       "catch (Exception ex)", "state.Running = false;", "return new(false,",
+                       "} try { if (LocalContext.IsMe(owner) && RunManager.Instance.NetService.Type != NetGameType.Replay"
+                       " && NDevConsole.IsConsoleVisible) NDevConsole.Instance.HideConsole();",
+                       "catch (Exception ex)",
                        "return new(Execute(owner, combat, state), true,"],
-            "Team claim is native, run-scoped and before the first await")
+            "issue#293: only the accepted local player closes the console, before effects start")
+    require(text.count("HideConsole(") == 1 and activate.count("Execute(") == 1,
+            "One dismissal site and one sequence per successful command")
+    require("Task.Delay" not in text and "CallDeferred" not in text,
+            "Do not postpone dismissal or add a timed delay")
     require("File." not in text and "GetRelic" not in text,
             "No per-client file IO or removable-relic claim")
 
@@ -80,7 +88,8 @@ def native_choice_contract(base):
         "Drawn Strikes can autoplay through that context")
     has(read("Models/Cards/SeekerStrike.cs"), "CardSelectCmd.FromCombatPile(choiceContext,",
         "Native Seeker Strike can request card selection")
-    select = block(read("Commands/CardSelectCmd.cs"),
+    # The filter is nullable in 0.111.1. Keep the exact five-argument overload on both versions.
+    select = block(read("Commands/CardSelectCmd.cs").replace("Func<CardModel, bool>? filter", "Func<CardModel, bool> filter"),
         "public static async Task<IEnumerable<CardModel>> FromCombatPile(PlayerChoiceContext context, "
         "CardPile pile, Player player, CardSelectorPrefs prefs, Func<CardModel, bool> filter)")
     ordered(select, ["ReserveChoiceId(player)", "await context.SignalPlayerChoiceBegun(",
@@ -101,6 +110,9 @@ def main():
     cmd = source("src/Diagnostics/ShinGetterCheatConsoleCmd.cs")
     has(cmd, "public override bool IsNetworked => true;", "Native console requests must be synchronized")
     patch = source("src/Patches/ShinGetterCheatConsolePatch.cs")
+    has(cmd, "args.Length == 0 ? ShinGetterCheatService.TryActivate(issuingPlayer)",
+        "Invalid arguments cannot reach the console dismissal")
+    require("HideConsole" not in cmd + patch, "Parsing, completion and queue submission are too early to hide")
     for phrase in ("现在可不是计较物理法则的时候", "物理法則もあったもんじゃねえな",
                    "Now is not the time to worry about the laws of physics"):
         require(phrase in patch, "All three complete phrases must be present")
@@ -135,6 +147,11 @@ def main():
         (activation_contract, "state.Running = true;", "state.Running = false;"),
         (activation_contract, "run.Modifiers.Any", "owner.Relics.Any"),
         (activation_contract, "run.AddModifierDebug(marker);", ""),
+        (activation_contract, "LocalContext.IsMe(owner) &&", ""),
+        (activation_contract, "RunManager.Instance.NetService.Type != NetGameType.Replay", "true"),
+        (activation_contract, "NDevConsole.IsConsoleVisible", "true"),
+        (activation_contract, "NDevConsole.Instance.HideConsole();", ""),
+        (activation_contract, "state.Running = true;", "NDevConsole.Instance.HideConsole(); state.Running = true;"),
         (effect_contract, "await PlayerCmd.GainEnergy(10m, owner);", "await PlayerCmd.GainEnergy(1m, owner);"),
         (effect_contract, "await CardCmd.Exhaust(context, card);", ""),
         (effect_contract, "new BlockingPlayerChoiceContext()", "new ThrowingPlayerChoiceContext()"),
@@ -150,7 +167,7 @@ def main():
             rejected += 1
         else:
             raise AssertionError(f"Unsafe variant accepted: {old}")
-    print(f"issue#269 source gate PASS; {rejected} unsafe variants and 3 legacy-key variants rejected. "
+    print(f"issue#269 / issue#293 source gate PASS; {rejected} unsafe variants and 3 legacy-key variants rejected. "
           "Build/network/gameplay NOT executed.")
 
 
