@@ -5,8 +5,8 @@
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <GameDirectory Condition="'$(GameDirectory)' == ''">$(STS2_114_GAME_DIRECTORY)</GameDirectory>
-    <ModDll Condition="'$(ModDll)' == ''">$(STS2_114_MOD_DLL)</ModDll>
+    <GameDirectory Condition="'$(GameDirectory)' == ''">$(STS2_115_GAME_DIRECTORY)</GameDirectory>
+    <ModDll Condition="'$(ModDll)' == ''">$(STS2_115_MOD_DLL)</ModDll>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="sts2"><HintPath>$(GameDirectory)/sts2.dll</HintPath></Reference>

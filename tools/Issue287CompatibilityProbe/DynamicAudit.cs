@@ -93,7 +93,7 @@ internal static class DynamicAudit
                 var enclosing = tree.GetLineSpan(spanNode.Span);
                 sites.Add(new(a.Relative(tree.FilePath), enclosing.StartLinePosition.Line + 1, enclosing.EndLinePosition.Line + 1, syntaxName, id));
                 string code = call.ToString();
-                string? containingClass = (model.GetDeclaredSymbol(call.Ancestors().OfType<TypeDeclarationSyntax>().First()) as INamedTypeSymbol)?.ToDisplayString();
+                string? containingClass = RuntimeType(a, model.GetDeclaredSymbol(call.Ancestors().OfType<TypeDeclarationSyntax>().First()) as INamedTypeSymbol)?.FullName;
                 if (engine)
                 {
                     a.Add("dynamic", id, "SCOPED_OUT", owner + "." + syntaxName, source, "Godot signal/deferred dispatch, not an sts2 reflection target; actual engine callback execution not tested.", new { code });
@@ -133,7 +133,9 @@ internal static class DynamicAudit
                     }
                     if (targetTypes.Length == 0 && historyType != null && syntaxName == "GetProperties" && code == "_history.GetType().GetProperties()")
                         targetTypes = new[] { historyType };
-                    string[] names = args.Length > nameIndex ? Names(model, args[nameIndex]).Distinct().ToArray() : Array.Empty<string>();
+                    bool constructor = access && syntaxName == "Constructor" && args.Length == 2;
+                    string[] names = constructor ? new[] { ".ctor" } :
+                        args.Length > nameIndex ? Names(model, args[nameIndex]).Distinct().ToArray() : Array.Empty<string>();
                     bool enumeration = syntaxName.EndsWith("Fields", StringComparison.Ordinal) || syntaxName.EndsWith("Methods", StringComparison.Ordinal)
                         || syntaxName.EndsWith("Properties", StringComparison.Ordinal) || syntaxName.EndsWith("Constructors", StringComparison.Ordinal)
                         || syntaxName.EndsWith("Members", StringComparison.Ordinal);
@@ -144,9 +146,10 @@ internal static class DynamicAudit
                         return;
                     }
                     Type[]? parameters = null;
-                    if (access && syntaxName is "Method" or "DeclaredMethod" && args.Length > nameIndex + 1 && !args[nameIndex + 1].IsKind(SyntaxKind.NullLiteralExpression))
+                    int typesIndex = constructor ? 1 : nameIndex + 1;
+                    if (constructor || access && syntaxName is "Method" or "DeclaredMethod" && args.Length > typesIndex && !args[typesIndex].IsKind(SyntaxKind.NullLiteralExpression))
                     {
-                        var types = args[nameIndex + 1].DescendantNodesAndSelf().OfType<TypeOfExpressionSyntax>().Select(t => RuntimeType(a, model.GetTypeInfo(t.Type).Type)).ToArray();
+                        var types = args[typesIndex].DescendantNodesAndSelf().OfType<TypeOfExpressionSyntax>().Select(t => RuntimeType(a, model.GetTypeInfo(t.Type).Type)).ToArray();
                         if (types.Any(t => t == null)) throw new TypeLoadException("Explicit Type[] could not be resolved.");
                         parameters = types.Cast<Type>().ToArray();
                     }
@@ -181,6 +184,7 @@ internal static class DynamicAudit
                             }
                             else if (syntaxName.Contains("Property", StringComparison.Ordinal)) member = AccessTools.Property(type, name);
                             else if (syntaxName == "GetNestedType") member = type.GetNestedType(name, Audit.All);
+                            else if (constructor) member = AccessTools.Constructor(type, parameters);
                             else member = AccessTools.Method(type, name, parameters);
                             if (member == null) throw new MissingMemberException(type.FullName, name);
                             boundMembers.Add(member);
@@ -206,7 +210,7 @@ internal static class DynamicAudit
                 string id = "A" + (++number).ToString("D3");
                 string source = a.Relative(tree.FilePath) + ":" + (tree.GetLineSpan(attribute.Span).StartLinePosition.Line + 1);
                 var declaration = attribute.Ancestors().OfType<TypeDeclarationSyntax>().First();
-                string? className = (model.GetDeclaredSymbol(declaration) as INamedTypeSymbol)?.ToDisplayString();
+                string? className = RuntimeType(a, model.GetDeclaredSymbol(declaration) as INamedTypeSymbol)?.FullName;
                 var results = className != null ? a.Findings.Where(f => f.Category == "harmony-class" && f.Id == className).ToArray() : Array.Empty<Finding>();
                 string status = results.Length == 1 && results[0].Status == "PASS" ? "PASS" : "UNRESOLVED";
                 a.Add("dynamic-attribute", id, status, className ?? declaration.Identifier.ValueText, source,

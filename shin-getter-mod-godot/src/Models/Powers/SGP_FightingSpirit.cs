@@ -38,7 +38,7 @@ public sealed class SGP_FightingSpirit : PowerModel
 
     protected override object InitInternalData() => new Data();
 
-    internal async Task CounterBeforeDamageCalculation(PlayerChoiceContext choiceContext, Creature target, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override async Task BeforeDamageReceived(PlayerChoiceContext choiceContext, Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
         if (target != Owner || dealer == null || dealer.Side == Owner.Side
             || dealer.IsDead || Owner.IsDead || !props.IsPoweredAttack() || Amount <= 0
@@ -86,12 +86,12 @@ public sealed class SGP_FightingSpirit : PowerModel
             && data.CanceledCardSource == cardSource;
     }
 
-    public override decimal ModifyHpLostBeforeOsty(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyHpLostBeforeOsty(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         return CancelsIncomingDamage(target, props, dealer, cardSource) ? 0m : amount;
     }
 
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         return CancelsIncomingDamage(target, props, dealer, cardSource) ? 0m : amount;
     }

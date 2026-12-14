@@ -36,14 +36,14 @@ using ShinGetterMod.Models.Relics;
 
 public partial class Probe : Node
 {
-    private const string OfficialGameHash = "DDCEB87905B6096DEB7BE975922E24A53992453675DF26DF545B1C46B1826C5D";
+    private const string OfficialGameHash = "395DC11003EA6ABED934D9CE13CEC62C151715B30399A0D7805978A4E3BDBBF0";
     private static readonly Assembly Mod = typeof(SGP_FightingSpirit).Assembly;
 
     public override async void _Ready()
     {
         try
         {
-            Check(Hash(typeof(CreatureCmd).Assembly) == OfficialGameHash, "Game input must be the official 0.114.0 DLL.");
+            Check(Hash(typeof(CreatureCmd).Assembly) == OfficialGameHash, "Game input must be the official 0.115.0 DLL.");
             GD.Print($"Input DLL hashes: sts2={OfficialGameHash}; ShinGetterMod={Hash(Mod)}; 0Harmony={Hash(typeof(Harmony).Assembly)}");
             TestMode.IsOn = true;
             CheckMigrations();
@@ -53,18 +53,19 @@ public partial class Probe : Node
             ModelDb.Init(new[] { typeof(Ironclad), typeof(BigDummy), typeof(DoorsOfLightAndDark),
                 typeof(VigorPower), typeof(StrengthPower), typeof(SGC_Strike), typeof(SGP_FightingSpirit),
                 typeof(SGP_Indomitable), typeof(SGP_DelayDamage), typeof(SGP_DelayDamagePending), typeof(SGP_DelayDamageDue),
-                typeof(SGR_ActivatedSapphire), typeof(SGR_MusashiClone) });
+                typeof(SGR_ActivatedSapphire), typeof(SGR_MusashiClone), typeof(SGR_AlloyPlate) });
             ModelIdSerializationCache.Init();
             ModelDb.InitIds();
             await CheckCounter(lethal: true);
             await CheckCounter(lethal: false);
             await CheckMultihit();
+            await CheckAlloyPlate();
             await CheckSapphire();
             await CheckIndomitablePreview();
             await CheckMusashiPreview();
             await CheckEventFaultBoundary();
             CheckTreasureVotePacket();
-            GD.Print("ISSUE295 MANAGED BEHAVIOR PROBE PASS");
+            GD.Print("ISSUE299 MANAGED BEHAVIOR PROBE PASS");
             GetTree().Quit(0);
         }
         catch (Exception failure)
@@ -97,15 +98,31 @@ public partial class Probe : Node
             Check(JsonNode.DeepEquals(expected, actual), $"Unexpected save mutation in {migration.SaveType.Name}.");
             GD.Print($"PASS {migration.SaveType.Name}: {migration.FromVersion}->{migration.ToVersion}; Getter data preserved");
         }
+
+        var progress = JsonNode.Parse("""
+            {"schema_version":25,"character_stats":[{"id":"CHARACTER.SHIN_GETTER",
+            "max_ascension":7,"preferred_ascension":4,"total_wins":5,"total_losses":2,
+            "badges":["sample"]}],"discovered_cards":["CARD.S_G_C_STRIKE"]}
+            """)!.AsObject();
+        var v26 = new ProgressSaveV25ToV26().Migrate(new MigratingData(progress));
+        var v27 = new ProgressSaveV26ToV27().Migrate(v26).GetRawNode();
+        var expectedProgress = JsonNode.Parse("""
+            {"schema_version":27,"character_stats":[{"id":"CHARACTER.SHIN_GETTER",
+            "max_ascension":7,"preferred_ascension":4,"highest_ascension_won":6,
+            "standard_stats":{"total_wins":5,"total_losses":2,"badges":["sample"]}}],
+            "discovered_cards":["CARD.S_G_C_STRIKE"]}
+            """);
+        Check(JsonNode.DeepEquals(v27, expectedProgress), "115 character statistics migration lost Getter data.");
+        GD.Print("PASS Getter progress 25->26->27: ascension, mode stats and discovered cards");
     }
 
     private static void InstallDamagePatches()
     {
-        const string owner = "issue295.development-probe";
+        const string owner = "issue299.development-probe";
         var harmony = new Harmony(owner);
         foreach (string name in new[]
         {
-            "Patches.ShinGetterFightingSpiritTimingPatch", "Patches.ShinGetterDamagePreviewPatch",
+            "Patches.ShinGetterDamagePreviewPatch+HitVfxPreviewPatch", "Patches.ShinGetterDamagePreviewPatch",
             "Models.Powers.FightingSpiritIncomingHpLossPatch", "Models.Powers.FightingSpiritVigorDamagePatch",
             "Patches.ShinGetterActivatedSapphirePatch", "Models.Relics.MusashiHatFatalDamagePatch",
         })
@@ -115,7 +132,7 @@ public partial class Probe : Node
         }
         Check(Harmony.GetAllPatchedMethods().Count(m => Harmony.GetPatchInfo(m).Owners.Contains(owner)) == 4,
             "Expected four patched original methods.");
-        GD.Print("PASS Harmony emitted six product patch classes on four actual 114 originals");
+        GD.Print("PASS Harmony emitted six product patch classes on four actual 115 originals");
     }
 
     private static (Player Player, Creature Enemy, CombatState State) CreateCombat(int enemyHp)
@@ -170,12 +187,32 @@ public partial class Probe : Node
         GD.Print("PASS AttackCommand.Execute: a counter kill stops remaining hits and detaches the attacker");
     }
 
+    private static async Task CheckAlloyPlate()
+    {
+        var (player, enemy, state) = CreateCombat(100);
+        AddRelic<SGR_AlloyPlate>(player);
+        foreach (var side in new[] { CombatSide.Player, CombatSide.Enemy })
+        {
+            state.CurrentSide = side;
+            int before = player.Creature.CurrentHp;
+            int expected = side == CombatSide.Player ? 6 : 12;
+            Check(Preview(state, player.Creature, enemy, 12) == expected && player.Creature.CurrentHp == before,
+                "Alloy Plate forecast did not respect the active side.");
+            await Hit(player.Creature, enemy, 12);
+            Check(player.Creature.CurrentHp == before - expected, "Alloy Plate actual loss differs from forecast.");
+        }
+        GD.Print("PASS Alloy Plate: player-turn mitigation only; preview and applied HP agree");
+    }
+
     private static async Task CheckSapphire()
     {
         var (player, enemy, state) = CreateCombat(100);
         var sapphire = AddRelic<SGR_ActivatedSapphire>(player);
         for (int hit = 0; hit < 3; hit++)
+        {
             await Hit(player.Creature, enemy, 4);
+            Check(sapphire.DisplayAmount == hit + 1, "Hit VFX consumed a sapphire charge.");
+        }
         for (int preview = 0; preview < 5; preview++)
             Check(Preview(state, player.Creature, enemy, 4) == 0 && sapphire.DisplayAmount == 3
                 && player.Creature.CurrentHp == 28, "Fourth-hit preview consumed sapphire or changed HP.");
@@ -199,10 +236,23 @@ public partial class Probe : Node
         var previewPatch = Mod.GetType("ShinGetterMod.Patches.ShinGetterDamagePreviewPatch", true)!;
         // Force a native preview exception, then ensure the next real calculation is not a preview.
         bool threw = false;
-        try { CreatureCmd.GetDamageResultsPreview(null!, state, player.Creature, 12, ValueProp.Move, enemy, Canonical<SGC_Strike>()); }
+        try { CreatureCmd.GetDamageResultsPreview(null!, state, player.Creature, 12, ValueProp.Move, enemy,
+            Canonical<SGC_Strike>(), DamagePreviewTiming.Immediate); }
         catch (NullReferenceException) { threw = true; }
-        Check(threw && !(bool)AccessTools.Property(previewPatch, "IsActive").GetValue(null)!,
+        var isPreview = AccessTools.Method(previewPatch, "IsPreview");
+        Check(threw && !(bool)isPreview.Invoke(null, new object[] { DamagePreviewTiming.None })!,
             "The native error control did not throw or the preview scope leaked.");
+        bool vfxThrew = false;
+        try
+        {
+            AccessTools.Method(previewPatch, "PreviewHitVfx").Invoke(null, new object?[] { null, state,
+                player.Creature, 12m, ValueProp.Move, enemy, Canonical<SGC_Strike>(), DamagePreviewTiming.None });
+        }
+        catch (TargetInvocationException e) when (e.InnerException is NullReferenceException) { vfxThrew = true; }
+        Check(vfxThrew && !(bool)isPreview.Invoke(null, new object[] { DamagePreviewTiming.None })!,
+            "The VFX calculation leaked preview state after an exception.");
+        Check(Preview(state, player.Creature, enemy, 12, DamagePreviewTiming.Poison) == 0
+            && (int)pending.GetValue(data)! == 0, "Poison forecast queued damage.");
         await Hit(player.Creature, enemy, 12);
         Check(player.Creature.CurrentHp == 40 && player.Creature.GetPower<SGP_Indomitable>() == null
             && player.Creature.GetPowerAmount<SGP_DelayDamagePending>() == 12,
@@ -302,9 +352,10 @@ public partial class Probe : Node
     private static Task<IEnumerable<DamageResult>> Hit(Creature player, Creature enemy, int amount) =>
         CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), player, amount, ValueProp.Move | ValueProp.SkipHurtAnim, enemy);
 
-    private static int Preview(CombatState state, Creature player, Creature enemy, int amount) =>
+    private static int Preview(CombatState state, Creature player, Creature enemy, int amount,
+        DamagePreviewTiming timing = DamagePreviewTiming.Immediate) =>
         CreatureCmd.GetDamageResultsPreview(state.RunState, state, player, amount, ValueProp.Move, enemy,
-            Canonical<SGC_Strike>()).Sum(r => r.UnblockedDamage + r.OverkillDamage);
+            Canonical<SGC_Strike>(), timing).Sum(r => r.UnblockedDamage + r.OverkillDamage);
 
     private static string Hash(Assembly assembly)
     {

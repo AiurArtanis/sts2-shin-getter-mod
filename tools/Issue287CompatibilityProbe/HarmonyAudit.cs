@@ -11,7 +11,7 @@ internal static class HarmonyAudit
     {
         "ShinGetterAnnotationsPreparationPatch", "ShinGetterBondNativeLineFocusPatch", "ShinGetterCardMutationPowerPatch",
         "ShinGetterFourthSelectionPresentationPatch", "ShinGetterEventReloadSavePatch", "ShinGetterMerchantWelcomePatch",
-        "ShinGetterFightingSpiritTimingPatch"
+        "ShinGetterFightingSpiritTimingPatch", "HitVfxPreviewPatch"
     };
 
     internal static void Run(Audit a)
@@ -108,6 +108,10 @@ internal static class HarmonyAudit
         {
             if (instruction.Operand is not Mono.Cecil.MethodReference call) continue;
             string owner = call.DeclaringType.FullName;
+            // The hotfix builds a cached payment delegate. Loading its function pointer does not call SpendResources.
+            if (patch.Name == "ShinGetterAnnotationsPreparationPatch" && body.IsConstructor && body.IsStatic
+                && instruction.OpCode == Mono.Cecil.Cil.OpCodes.Ldftn && owner == definition.FullName + "/<>c"
+                && call.Name.StartsWith("<.cctor>b__", StringComparison.Ordinal)) continue;
             bool safe = owner.StartsWith("System.", StringComparison.Ordinal) || owner == "HarmonyLib.AccessTools"
                 || owner.StartsWith(definition.FullName + "/<" + helper.Name + ">", StringComparison.Ordinal);
             if (!safe || owner.StartsWith("System.IO.", StringComparison.Ordinal) || owner.StartsWith("System.Diagnostics.Process", StringComparison.Ordinal))
@@ -177,6 +181,7 @@ internal static class HarmonyAudit
             "ShinGetterAnnotationsPreparationPatch" => new[] { ("SpendResources", "PrepareResources"), ("OnPlayWrapper", "PlayPreparedCard") },
             "ShinGetterEventReloadSavePatch" => new[] { ("IncrementNumReloads", "SaveReloadCheckpoint") },
             "ShinGetterFightingSpiritTimingPatch" => new[] { ("AfterModifyingDamageAmount", "AfterModifiersThenCounter") },
+            "HitVfxPreviewPatch" => new[] { ("GetDamageResults", "PreviewHitVfx") },
             "ShinGetterFourthSelectionPresentationPatch" => target.DeclaringType!.Name.Contains("FromChooseACardScreen", StringComparison.Ordinal)
                 ? new[] { ("CardsSelected", "ChooseAfterPresentation") } : new[] { ("CardsSelected", "GridAfterPresentation") },
             _ => throw new InvalidOperationException("New transpiler requires an explicit layout contract: " + hook)
@@ -201,9 +206,10 @@ internal static class HarmonyAudit
                             .Select(i => new { declaringType = ((MethodInfo)i.operand).DeclaringType?.FullName, reflectedType = ((MethodInfo)i.operand).ReflectedType?.FullName, methodInfoEquals = Equals(i.operand, cached) }).ToArray() };
                 }).ToArray() });
         var snapshots = input.Select(i => new Snapshot(i, i.opcode, i.operand, i.labels.ToArray(), i.blocks.ToArray())).ToArray();
+        int requiredCalls = patch == "HitVfxPreviewPatch" ? 2 : 1;
         foreach (var (oldName, _) in expected)
-            if (input.Count(i => (i.opcode == OpCodes.Call || i.opcode == OpCodes.Callvirt) && i.operand is MethodInfo m && m.Name == oldName) != 1)
-                throw new InvalidOperationException("Native call layout not exactly one " + oldName + "; production transpiler NOT called to avoid invoking its skip/log path.");
+            if (input.Count(i => (i.opcode == OpCodes.Call || i.opcode == OpCodes.Callvirt) && i.operand is MethodInfo m && m.Name == oldName) != requiredCalls)
+                throw new InvalidOperationException($"Expected {requiredCalls} native calls to {oldName}.");
         if (patch.StartsWith("ShinGetterMerchant", StringComparison.Ordinal))
         {
             string sound = patch == "ShinGetterMerchantWelcomePatch" ? "event:/sfx/npcs/merchant/merchant_welcome" : "event:/sfx/npcs/merchant/merchant_thank_yous";
@@ -214,6 +220,10 @@ internal static class HarmonyAudit
         object?[] args = hook.GetParameters().Select(p => p.ParameterType == typeof(IEnumerable<CodeInstruction>) ? (object)input
             : p.ParameterType == typeof(ILGenerator) ? generator : (object)target).ToArray();
         var output = ((IEnumerable<CodeInstruction>)hook.Invoke(null, args)!).ToList();
+        if (patch == "HitVfxPreviewPatch" &&
+            output[input.FindIndex(i => i.operand is MethodInfo m && m.Name == "GetDamageResults")].operand
+                is not MethodInfo { Name: "PreviewHitVfx" })
+            throw new InvalidOperationException("Only the first hit calculation may be a preview.");
         int j = 0;
         var replacements = new List<object>();
         foreach (var snap in snapshots)
@@ -245,6 +255,10 @@ internal static class HarmonyAudit
                 var i = inserted[k];
                 if (i.opcode == OpCodes.Ldarg_0) loaded.Add(target.IsStatic ? target.GetParameters()[0].ParameterType : target.DeclaringType!);
                 else if (i.opcode == OpCodes.Ldarg_2) loaded.Add(target.GetParameters()[target.IsStatic ? 2 : 1].ParameterType);
+                else if (patch == "ShinGetterAnnotationsPreparationPatch" && i.opcode == OpCodes.Ldsfld
+                    && i.operand is FieldInfo { IsStatic: true, IsInitOnly: true, Name: "NativePayment" } payment
+                    && payment.DeclaringType == hook.DeclaringType && payment.GetValue(null) is Delegate)
+                    loaded.Add(payment.FieldType);
                 else if (i.opcode == OpCodes.Ldfld && i.operand is FieldInfo field)
                 {
                     Type receiver = loaded.Last();

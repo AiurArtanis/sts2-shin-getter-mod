@@ -24,7 +24,7 @@ public sealed class SGP_Indomitable : PowerModel
 
     protected override object InitInternalData() => new Data();
 
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         if (target != Owner || amount <= 0m)
             return amount;
@@ -33,7 +33,7 @@ public sealed class SGP_Indomitable : PowerModel
         if (delayedDamage <= 0 || Amount <= 0)
             return amount;
 
-        if (!ShinGetterDamagePreviewPatch.IsActive)
+        if (!ShinGetterDamagePreviewPatch.IsPreview(timing))
             GetInternalData<Data>().pendingDamage += delayedDamage;
         return 0m;
     }
