@@ -533,6 +533,12 @@ def prose_contracts():
     for entry in fixture:
         require(re.fullmatch(r"[a-f0-9]{64}", entry["scene_sha256"]), "missing current-scene provenance")
         require(".options." not in entry["key"] and entry["key"].endswith(".description"), "prose sync changed option mechanics")
+    # PR #294 squashed the reviewed balance branch. Its three approved keys are
+    # identical on the release commit and the original integration commit.
+    overlay = next((rev for rev in ("970a7e0bbf5e054ff0be01d62bdcf3b32e1ad081",
+                                   "1d30b3815e96095572af3c016f6a105fac426646")
+                    if subprocess.run(["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=ROOT,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0), None)
     for language in ("zhs", "eng", "jpn"):
         updated = legacy_strings(language)
         for table in ("events", "cards", "relics", "potions"):
@@ -541,15 +547,11 @@ def prose_contracts():
             for key, value in baseline.items():
                 expected = updated[key] if table == "events" and key in updated else value
                 # A combined candidate also contains separately reviewed balance text.
-                overlay = "1d30b3815e96095572af3c016f6a105fac426646"
                 overlay_keys = {
                     "events": {"S_G_E_GETTER_MANDALA.pages.INITIAL.options.SAINT_DRAGON.description"},
                     "relics": {"S_G_R_MUSASHI_CLONE.title", "S_G_R_MUSASHI_CLONE.description"},
                 }
-                if key in overlay_keys.get(table, set()) and subprocess.run(
-                    ["git", "merge-base", "--is-ancestor", overlay, "HEAD"], cwd=ROOT,
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                ).returncode == 0:
+                if overlay and key in overlay_keys.get(table, set()):
                     approved = json.loads(subprocess.check_output([
                         "git", "show", f"{overlay}:shin-getter-mod-godot/ShinGetterMod/localization/{language}/{table}.json",
                     ], cwd=ROOT))
@@ -583,7 +585,7 @@ def brain_reward_contracts(events):
              "CardCmd.Upgrade(card, CardPreviewStyle.None)", "AwaitFourthSelection(model",
              "CardSelectCmd.FromSimpleGrid", "Cancelable = false", "RequireManualConfirmation = true",
              "if (selected == null || !cards.Contains(selected)) return false;",
-             "CommitFourth(model, route", "await FourthMaxHp(owner, 5)",
+             "CommitFourthCard(model, route", "await FourthMaxHp(owner, 5)",
              "CardPileAddResult result = await CardPileCmd.Add(selected, PileType.Deck)",
              "!result.success", "result.cardAdded == null", "ReferenceEquals(result.cardAdded.Owner, owner)",
              "owner.Deck.Cards.Contains(result.cardAdded)")
@@ -593,6 +595,54 @@ def brain_reward_contracts(events):
     order = [route.index(token) for token in ("RunState.CreateCard", "CardCmd.Upgrade", "CardSelectCmd.FromSimpleGrid",
                                              "CommitFourth", "FourthMaxHp", "CardPileCmd.Add", "!result.success")]
     require(order == sorted(order), "Brain creation/upgrade/selection/cost/receipt order must stay native")
+
+
+def reward_feedback_contracts(events):
+    commit = body(events, "private static async Task<bool> CommitFourthCard(")
+    contains(" ".join(commit.split()), "if (!await CommitFourth(model, route, async () => { added = await grant(); })) return false;",
+             "added.success", "!NonInteractiveMode.IsActive", "!RunManager.Instance.IsCleaningUp",
+             "ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), run)", "ReferenceEquals(run.CurrentRoom, room)",
+             "owner.Deck.Cards.Contains(added.cardAdded)", "catch (Exception ex)")
+    preview = "CardCmd.PreviewCardPileAdd(added, style: CardPreviewStyle.EventLayout);"
+    contains(commit, preview)
+    require(commit.index("return false;") < commit.index("try") < commit.index(preview) < commit.index("catch")
+            and events.count("PreviewCardPileAdd(") == 1 and commit.count("grant()") == 1,
+            "Preview the native receipt once, outside rollback and restore")
+    execute = body(events, "private static async Task<bool> ExecuteFourth(")
+    direct = body(events, "private static async Task<CardPileAddResult> AddFourthCard<T>(")
+    contains(direct, "CardPileAddResult result = await CardPileCmd.Add(card, PileType.Deck);",
+             "owner.Deck.Cards.Contains(card)", "return result;")
+    contains(brain_reward_section(events), "return result;")
+    for route, reward in [
+        ('("WHISPERING_HOLLOW", _)', "AddFourthCard<SGC_TripleCyclone>"),
+        ('("ZEN_WEAVER", "HAYATO")', "AddFourthCard<SGC_DrillMissile>"),
+        ('("TABLET_OF_TRUTH", "BENKEI")', "AddFourthCard<SGC_TabletOfTruth>"),
+        ('("SELF_HELP_BOOK", _)', "AddFourthCard<SGC_Annotations>"),
+        ('("BRAIN_LEECH", _)', "CardPileCmd.Add(selected, PileType.Deck)"),
+    ]:
+        branch = execute.partition(f"case {route}:")[2].partition("case (")[0]
+        require(branch.count("CommitFourthCard(") == branch.count(reward) == 1,
+                f"{route} needs one committed pickup")
+    require(events.count("CardPileCmd.Add(") == 2 and execute.count("RelicCmd.Obtain") == 4
+            and ".Flash(" not in events and ".AnimateRelic(" not in events,
+            "No extra grant or duplicate of the native relic pickup flash")
+
+
+def reward_feedback_negatives(events):
+    for old, new in [
+        ("CommitFourthCard(model, route, () =>", "CommitFourth(model, route, () =>"),
+        ("added = await grant();", "added = await grant(); await grant();"),
+        ("CardCmd.PreviewCardPileAdd(added,", "CardCmd.PreviewCardPileAdd(default,"),
+        ("ReferenceEquals(run.CurrentRoom, room)", "true"),
+        ("await RelicCmd.Obtain<SGR_Ember>(owner);", "(await RelicCmd.Obtain<SGR_Ember>(owner)).Flash();"),
+    ]:
+        require(old in events, f"Mutation missing: {old}")
+        try:
+            reward_feedback_contracts(events.replace(old, new))
+        except AssertionError:
+            continue
+        raise AssertionError(f"Unsafe pickup change accepted: {old}")
+    print("issue#289: five card routes, native relic pickup and five negative source checks PASS (not visual acceptance)")
 
 
 def brain_reward_negative_contracts(events):
@@ -681,6 +731,8 @@ def main():
         return
     brain_reward_contracts(events)
     brain_reward_negative_contracts(events)
+    reward_feedback_contracts(events)
+    reward_feedback_negatives(events)
     native_event_contracts(events)
     routes = ROUTES
     require(len(routes) == 15 and sum(map(len, routes.values())) == 20, "fourth batch route quota")
