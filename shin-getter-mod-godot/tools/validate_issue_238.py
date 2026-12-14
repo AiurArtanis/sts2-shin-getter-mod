@@ -610,8 +610,11 @@ def reward_feedback_contracts(events):
             "Preview the native receipt once, outside rollback and restore")
     execute = body(events, "private static async Task<bool> ExecuteFourth(")
     direct = body(events, "private static async Task<CardPileAddResult> AddFourthCard<T>(")
-    contains(direct, "CardPileAddResult result = await CardPileCmd.Add(card, PileType.Deck);",
-             "owner.Deck.Cards.Contains(card)", "return result;")
+    contains(" ".join(direct.split()), "CardPileAddResult result = await CardPileCmd.Add(card, PileType.Deck);",
+             "if (!result.success || result.cardAdded == null || !ReferenceEquals(result.cardAdded.Owner, owner)"
+             " || !owner.Deck.Cards.Contains(result.cardAdded)) throw new InvalidOperationException", "return result;")
+    require("owner.Deck.Cards.Contains(card)" not in direct and "ReferenceEquals(result.cardAdded, card)" not in direct,
+            "An egg can replace the input card with its upgraded clone")
     contains(brain_reward_section(events), "return result;")
     for route, reward in [
         ('("WHISPERING_HOLLOW", _)', "AddFourthCard<SGC_TripleCyclone>"),
@@ -629,20 +632,26 @@ def reward_feedback_contracts(events):
 
 
 def reward_feedback_negatives(events):
-    for old, new in [
+    variants = [
         ("CommitFourthCard(model, route, () =>", "CommitFourth(model, route, () =>"),
         ("added = await grant();", "added = await grant(); await grant();"),
+        ("!result.success || ", ""),
+        ("result.cardAdded == null || ", ""),
+        ("ReferenceEquals(result.cardAdded.Owner, owner)", "true"),
+        ("owner.Deck.Cards.Contains(result.cardAdded)", "owner.Deck.Cards.Contains(card)"),
+        ("if (!result.success", "if (!ReferenceEquals(result.cardAdded, card) || !result.success"),
         ("CardCmd.PreviewCardPileAdd(added,", "CardCmd.PreviewCardPileAdd(default,"),
-        ("ReferenceEquals(run.CurrentRoom, room)", "true"),
+        ("current.ModelId == model.Id && ReferenceEquals(run.CurrentRoom, room)", "current.ModelId == model.Id"),
         ("await RelicCmd.Obtain<SGR_Ember>(owner);", "(await RelicCmd.Obtain<SGR_Ember>(owner)).Flash();"),
-    ]:
+    ]
+    for old, new in variants:
         require(old in events, f"Mutation missing: {old}")
         try:
-            reward_feedback_contracts(events.replace(old, new))
+            reward_feedback_contracts(events.replace(old, new, 1))
         except AssertionError:
             continue
         raise AssertionError(f"Unsafe pickup change accepted: {old}")
-    print("issue#289: five card routes, native relic pickup and five negative source checks PASS (not visual acceptance)")
+    print(f"issue#289: five card routes, native relic pickup and {len(variants)} negative source checks PASS (not visual acceptance)")
 
 
 def brain_reward_negative_contracts(events):

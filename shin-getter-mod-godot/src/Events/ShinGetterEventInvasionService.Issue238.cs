@@ -586,7 +586,10 @@ internal static partial class ShinGetterEventInvasionService
     {
         CardModel card = owner.RunState.CreateCard<T>(owner);
         CardPileAddResult result = await CardPileCmd.Add(card, PileType.Deck);
-        if (!owner.Deck.Cards.Contains(card)) throw new InvalidOperationException("Event card was not added.");
+        // Egg relics can replace the input with an upgraded clone before insertion.
+        if (!result.success || result.cardAdded == null || !ReferenceEquals(result.cardAdded.Owner, owner)
+            || !owner.Deck.Cards.Contains(result.cardAdded))
+            throw new InvalidOperationException("Event card was not added.");
         return result;
     }
 
