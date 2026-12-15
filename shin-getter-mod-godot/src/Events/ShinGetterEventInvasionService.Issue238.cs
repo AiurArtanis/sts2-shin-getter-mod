@@ -582,12 +582,44 @@ internal static partial class ShinGetterEventInvasionService
         await SaveFourth(model);
         return picked;
     }
-    private static async Task AddFourthCard<T>(Player owner) where T : CardModel
+
+    private static async Task<CardPileAddResult> AddFourthCard<T>(Player owner) where T : CardModel
     {
         CardModel card = owner.RunState.CreateCard<T>(owner);
-        await CardPileCmd.Add(card, PileType.Deck);
-        if (!owner.Deck.Cards.Contains(card)) throw new InvalidOperationException("Event card was not added.");
+        CardPileAddResult result = await CardPileCmd.Add(card, PileType.Deck);
+        // Egg relics can replace the input with an upgraded clone before insertion.
+        if (!result.success || result.cardAdded == null || !ReferenceEquals(result.cardAdded.Owner, owner)
+            || !owner.Deck.Cards.Contains(result.cardAdded))
+            throw new InvalidOperationException("Event card was not added.");
+        return result;
     }
+
+    private static async Task<bool> CommitFourthCard(EventModel model, string route, Func<Task<CardPileAddResult>> grant)
+    {
+        Player owner = RequireOwner(model);
+        var run = owner.RunState;
+        var room = run.CurrentRoom;
+        CardPileAddResult added = default;
+        if (!await CommitFourth(model, route, async () => { added = await grant(); }))
+            return false;
+
+        // Only a live, committed choice previews its native receipt. A rollback or
+        // restored result page must never show a pickup, and UI cannot undo a grant.
+        try
+        {
+            if (added.success && !NonInteractiveMode.IsActive && !RunManager.Instance.IsCleaningUp
+                && ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), run)
+                && room is EventRoom current && current.ModelId == model.Id && ReferenceEquals(run.CurrentRoom, room)
+                && owner.Deck.Cards.Contains(added.cardAdded))
+                CardCmd.PreviewCardPileAdd(added, style: CardPreviewStyle.EventLayout);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"ShinGetter event card preview failed for {model.Id}/{route}: {ex}");
+        }
+        return true;
+    }
+
     private static async Task FourthDamage(Player owner, int amount)
     {
         if (owner.Creature.CurrentHp <= amount) throw new InvalidOperationException("Event damage would be fatal.");
@@ -617,7 +649,11 @@ internal static partial class ShinGetterEventInvasionService
                 int index = await NShinGetterEventItemChoice.Select(owner, SelectionKey(name, route),
                     relics.Select(r => new NShinGetterEventItemChoice.Item(r.Title.GetFormattedText(), r.DynamicDescription.GetFormattedText(), r.IconPath)).ToArray(), true);
                 if (index < 0 || index >= relics.Length || !RemovableFourthRelics(owner).Contains(relics[index])) return false;
-                return await CommitFourth(model, route, async () => { await RelicCmd.Remove(relics[index]); await AddFourthCard<SGC_TripleCyclone>(owner); });
+                return await CommitFourthCard(model, route, async () =>
+                {
+                    await RelicCmd.Remove(relics[index]);
+                    return await AddFourthCard<SGC_TripleCyclone>(owner);
+                });
             }
             case ("SYMBIOTE", "BENKEI"):
             case ("FIELD_OF_MAN_SIZED_HOLES", _):
@@ -688,12 +724,13 @@ internal static partial class ShinGetterEventInvasionService
                     (await CardSelectCmd.FromSimpleGrid(new BlockingPlayerChoiceContext(), cards, owner,
                     new CardSelectorPrefs(SelectionKey(name, route), 1) { Cancelable = false, RequireManualConfirmation = true })).FirstOrDefault());
                 if (selected == null || !cards.Contains(selected)) return false;
-                return await CommitFourth(model, route, async () =>
+                return await CommitFourthCard(model, route, async () =>
                 {
                     await FourthMaxHp(owner, 5);
                     CardPileAddResult result = await CardPileCmd.Add(selected, PileType.Deck);
                     if (!result.success || result.cardAdded == null || !ReferenceEquals(result.cardAdded.Owner, owner)
                         || !owner.Deck.Cards.Contains(result.cardAdded)) throw new InvalidOperationException("Colorless reward failed.");
+                    return result;
                 });
             }
             case ("DOLL_ROOM", _):
@@ -721,7 +758,11 @@ internal static partial class ShinGetterEventInvasionService
                 });
             }
             case ("ZEN_WEAVER", "HAYATO"):
-                return await CommitFourth(model, route, async () => { await FourthDamage(owner, 10); await AddFourthCard<SGC_DrillMissile>(owner); });
+                return await CommitFourthCard(model, route, async () =>
+                {
+                    await FourthDamage(owner, 10);
+                    return await AddFourthCard<SGC_DrillMissile>(owner);
+                });
             case ("SUNKEN_TREASURY", _):
                 return await CommitFourth(model, route, async () => { await FourthDamage(owner, 8); await PlayerCmd.GainGold(150, owner); });
             case ("POTION_COURIER", "RYOMA"):
@@ -768,12 +809,12 @@ internal static partial class ShinGetterEventInvasionService
             case ("STONE_OF_ALL_TIME", _):
                 return await CommitFourth(model, route, async () => { int hpBefore = owner.Creature.CurrentHp; await CreatureCmd.GainMaxHp(owner.Creature, 10); await CreatureCmd.SetCurrentHp(owner.Creature, hpBefore - 12); });
             case ("TABLET_OF_TRUTH", "BENKEI"):
-                return await CommitFourth(model, route, () => AddFourthCard<SGC_TabletOfTruth>(owner));
+                return await CommitFourthCard(model, route, () => AddFourthCard<SGC_TabletOfTruth>(owner));
             case ("SELF_HELP_BOOK", _):
-                return await CommitFourth(model, route, async () =>
+                return await CommitFourthCard(model, route, async () =>
                 {
                     await FourthDamage(owner, 3);
-                    await AddFourthCard<SGC_Annotations>(owner);
+                    return await AddFourthCard<SGC_Annotations>(owner);
                 });
             default: return false;
         }
