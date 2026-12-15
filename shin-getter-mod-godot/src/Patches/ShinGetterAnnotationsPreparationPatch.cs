@@ -97,6 +97,9 @@ internal static class ShinGetterAnnotationsPreparationPatch
             && method.GetParameters() is [{ ParameterType: var cardType }] && cardType == typeof(CardModel);
     }
 
+    // Harmony can compile the manual action before the OnPlayWrapper detours exist.
+    // Keep this bridge out of that caller and the async wrapper out of this bridge.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     private static Task PlayPreparedCard(CardModel card, PlayerChoiceContext context, Creature? target,
         bool isAutoPlay, ResourceInfo resources, bool skipCardPileVisuals)
     {
