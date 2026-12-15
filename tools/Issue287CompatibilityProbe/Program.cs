@@ -17,16 +17,20 @@ internal sealed class Audit
 {
     public const string OfficialSha = "62ECBE91093E1FA862DE4329AAC865209DCB297804CAF0F0520D92D8C0B4A9C3";
     public const string Official114Sha = "DDCEB87905B6096DEB7BE975922E24A53992453675DF26DF545B1C46B1826C5D";
+    public const string Official115Sha = "395DC11003EA6ABED934D9CE13CEC62C151715B30399A0D7805978A4E3BDBBF0";
     public const string HarmonySha = "EF1898322C9F5C86DC1B0758B272A9C440823B4A41CA9A0B82A3AA6B3D206387";
     public const BindingFlags All = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     public required string Root { get; init; }
     public required string Dependencies { get; init; }
     public required string ModPath { get; init; }
     public required string RunOutput { get; init; }
-    public bool Is114 { get; init; }
-    private int Issue => Is114 ? 295 : 287;
-    private int GameVersion => Is114 ? 114 : 113;
-    private string GameSha => Is114 ? Official114Sha : OfficialSha;
+    public required int GameVersion { get; init; }
+    private int Issue => GameVersion switch { 115 => 299, 114 => 295, 113 => 287, _ => throw new ArgumentOutOfRangeException() };
+    internal static string OfficialHash(int version) => version switch
+    {
+        115 => Official115Sha, 114 => Official114Sha, 113 => OfficialSha, _ => throw new ArgumentOutOfRangeException(nameof(version))
+    };
+    private string GameSha => OfficialHash(GameVersion);
     public required Assembly Game { get; init; }
     public required Assembly Mod { get; init; }
     public required ModuleDefinition Metadata { get; init; }
@@ -132,7 +136,7 @@ internal sealed class Audit
     {
         foreach (var (path, before) in InitialHashes.ToArray())
             if (Hash(path) != before) Add("snapshot", Relative(path), "FAIL", path, Relative(path), "Input changed during audit; rerun on the final build.");
-        string jsonPath = Path.Combine(Is114 ? RunOutput : Path.Combine(Root, ".github"), $"issue-{Issue}-dynamic-audit.json");
+        string jsonPath = Path.Combine(GameVersion != 113 ? RunOutput : Path.Combine(Root, ".github"), $"issue-{Issue}-dynamic-audit.json");
         string mdPath = Path.ChangeExtension(jsonPath, ".md");
         var stable = Findings.Select(Stable).OrderBy(f => f.Category, StringComparer.Ordinal).ThenBy(f => f.Id, StringComparer.Ordinal).ThenBy(f => f.Source, StringComparer.Ordinal).ToArray();
         var counts = stable.GroupBy(f => f.Category).Select(g => new { category = g.Key, total = g.Count(),
@@ -182,7 +186,7 @@ internal sealed class Audit
             pins = new { officialGameSha256 = GameSha, harmonySha256 = HarmonySha },
             semanticFingerprint, normalizedBindingGraph = graph,
             counts, failures = failures.Length, unresolved = unresolved.Length, expectedHarmonyRegistry, findings = stable,
-            attribution = Is114 ? "114 audit is separate from the historical 113 audit."
+            attribution = GameVersion != 113 ? $"{GameVersion} audit is separate from the historical 113 audit."
                 : "Grid ReflectedType mismatch was introduced temporarily by this adaptation's derived-type lookup, not an original 111 mod defect or official 113 break. The preserved external first-failure evidence must not be reclassified." };
         var options = new JsonSerializerOptions { WriteIndented = true };
         bool matches = true;
@@ -219,8 +223,8 @@ internal sealed class Audit
         md.AppendLine("## Stable Identity\n");
         md.AppendLine($"- Official {GameVersion} DLL SHA-256 (strict pin): `{GameSha}`\n- Actual Harmony SHA-256 (strict pin): `{HarmonySha}`\n- Normalized binding graph SHA-256: `{semanticFingerprint.aggregateSha256}`");
         md.AppendLine("\nProduct DLL SHA/MVID/tokens, PDB SHA, timestamps, absolute input paths and raw per-run evidence are external engineering facts, not future semantic equality gates. `--check` compares only the normalized binding graph and never updates this baseline.");
-        if (Is114)
-            md.AppendLine("\nUse `--official-114 --run-output <external-evidence-directory>` to keep this report separate from the 113 baseline.");
+        if (GameVersion != 113)
+            md.AppendLine($"\nUse `--official-{GameVersion} --run-output <external-evidence-directory>` to keep this report separate from the 113 baseline.");
         else
             md.AppendLine("\nGrid attribution: the temporary derived-type reflection lookup was introduced during this adaptation. Its ReflectedType mismatch was NOT a pre-existing 111 baseline defect or an official 113 break. The external first-FAIL snapshot is preserved separately.");
         md.AppendLine("\n## Counts\n\n| Category | Total | PASS | FAIL | Unresolved | Scoped out |\n|---|---:|---:|---:|---:|---:|");
@@ -252,11 +256,15 @@ internal static class Program
         string lib = Path.Combine(root, "shin-getter-mod-godot", "lib");
         string gamePath = Path.Combine(lib, "sts2.dll");
         string modPath = Path.GetFullPath(Option("--mod", Path.Combine(root, "shin-getter-mod-godot", "build", "ShinGetterMod.dll")));
-        bool is114 = args.Contains("--official-114", StringComparer.Ordinal);
-        if (is114 && !args.Contains("--run-output", StringComparer.Ordinal))
-            throw new ArgumentException("The 114 audit requires a separate --run-output directory.");
-        if (Audit.Hash(gamePath) != (is114 ? Audit.Official114Sha : Audit.OfficialSha))
-            throw new InvalidOperationException($"Official {(is114 ? 114 : 113)} SHA gate failed.");
+        int version = args.SingleOrDefault(a => a.StartsWith("--official-", StringComparison.Ordinal)) switch
+        {
+            null or "--official-113" => 113, "--official-114" => 114, "--official-115" => 115,
+            _ => throw new ArgumentException("Unsupported game version.")
+        };
+        if (version != 113 && !args.Contains("--run-output", StringComparer.Ordinal))
+            throw new ArgumentException($"The {version} audit requires a separate --run-output directory.");
+        if (Audit.Hash(gamePath) != Audit.OfficialHash(version))
+            throw new InvalidOperationException($"Official {version} SHA gate failed.");
         if (Audit.Hash(typeof(Harmony).Assembly.Location) != Audit.HarmonySha) throw new InvalidOperationException("Actual 0Harmony SHA gate failed.");
         AssemblyLoadContext.Default.Resolving += (_, name) =>
         {
@@ -269,10 +277,10 @@ internal static class Program
         resolver.AddSearchDirectory(deps);
         resolver.AddSearchDirectory(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory());
         using var metadata = ModuleDefinition.ReadModule(modPath, new ReaderParameters { ReadSymbols = true, InMemory = true, AssemblyResolver = resolver });
-        var audit = new Audit { Root = root, Dependencies = deps, ModPath = modPath, Metadata = metadata, Is114 = is114,
+        var audit = new Audit { Root = root, Dependencies = deps, ModPath = modPath, Metadata = metadata, GameVersion = version,
             RunOutput = Path.GetFullPath(Option("--run-output", @"E:\Work\outputs\issue113-beta-20261113\dynamic-probe-run")),
             Game = AssemblyLoadContext.Default.LoadFromAssemblyPath(gamePath), Mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath) };
-        audit.Input(gamePath, is114 ? "official114" : "official113");
+        audit.Input(gamePath, $"official{version}");
         audit.Input(modPath, "compiled-product");
         audit.Input(Path.ChangeExtension(modPath, ".pdb"), "compiled-product-symbols");
         audit.Input(typeof(Harmony).Assembly.Location, "executed-harmony");

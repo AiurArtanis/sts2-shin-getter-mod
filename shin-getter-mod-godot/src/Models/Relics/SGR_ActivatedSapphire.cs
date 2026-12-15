@@ -20,11 +20,11 @@ public sealed class SGR_ActivatedSapphire : ShinGetterEventRelic
     }
 
     // Invoked by the final HP-loss postfix, after block, all mitigation and Osty redirection.
-    internal decimal InterceptFinalHpLoss(Creature target, decimal amount)
+    internal decimal InterceptFinalHpLoss(Creature target, decimal amount, DamagePreviewTiming timing)
     {
         if (target != Owner.Creature || target.CombatState == null || _hits >= 4 || amount < 1m)
             return amount;
-        if (ShinGetterDamagePreviewPatch.IsActive)
+        if (ShinGetterDamagePreviewPatch.IsPreview(timing))
             return _hits == 3 ? 0m : amount;
         _hits++;
         InvokeDisplayAmountChanged();

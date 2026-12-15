@@ -17,7 +17,8 @@ public sealed class SGR_AlloyPlate : ShinGetterRelicBase
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (target != Owner.Creature || amount <= 0m)
             return amount;

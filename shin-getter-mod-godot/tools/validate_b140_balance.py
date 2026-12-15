@@ -58,7 +58,7 @@ def validate_sources(sources: dict[str, str]) -> None:
     require(roar, "new DamageVar(20m, ValueProp.Move)", 'new IntVar("BurnDamage", 5m)',
             "DynamicVars.Damage.UpgradeValueBy(8m)", 'DynamicVars["BurnDamage"].UpgradeValueBy(3m)',
             "PileType.Draw", "PileType.Hand", "PileType.Discard", "card != this",
-            "DamageCmd.Attack(totalDamage).FromCard(this)")
+            "DamageCmd.Attack(totalDamage).FromCard(this, cardPlay)")
     compact_roar = re.sub(r"\s+", "", roar)
     require(compact_roar, 'decimal totalDamage = DynamicVars.Damage.BaseValue'.replace(" ", "")
             + '+getterCards.Count*DynamicVars["BurnDamage"].BaseValue;')
@@ -80,7 +80,10 @@ def validate_sources(sources: dict[str, str]) -> None:
             "amount < target.CurrentHp", "!CombatManager.Instance.IsInProgress",
             "CombatManager.Instance.IsOverOrEnding", "return amount;",
             "ShinGetterCardBase.IsInForm(Owner, form)")
-    ordered(prevent, "ShinGetterForm.Getter1", "ShinGetterForm.Getter2", "ShinGetterForm.Getter3",
+    preview = "if (ShinGetterDamagePreviewPatch.IsPreview(timing))"
+    ordered(prevent, preview, "return 0m;", "_pendingShinDragon =")
+    ordered(prevent.split(preview, 1)[1].split("return 0m;", 1)[1],
+            "ShinGetterForm.Getter1", "ShinGetterForm.Getter2", "ShinGetterForm.Getter3",
             "TriggeredThisCombat = true;", "return 0m;")
     assert "await " not in prevent
     after = block(hat, "public override async Task AfterModifyingHpLostAfterOsty()")
@@ -103,7 +106,7 @@ def validate_sources(sources: dict[str, str]) -> None:
             "ref IEnumerable<AbstractModel> modifiers", "ref decimal __result")
     patch = block(hat, "private static void PreventFatalDamage(")
     ordered(patch, "!phases.HasFlag(HpLossHookPhase.AfterOsty)",
-            "target.Player?.GetRelic<SGR_MusashiClone>()", "hat.PreventFatalHpLoss(target, __result)",
+            "target.Player?.GetRelic<SGR_MusashiClone>()", "hat.PreventFatalHpLoss(target, __result, timing)",
             "if (amount == __result)", "__result = amount;", "updatedModifiers = modifiers.ToList();",
             "if (!updatedModifiers.Contains(hat))", "updatedModifiers.Add(hat);", "modifiers = updatedModifiers;")
 
@@ -249,6 +252,7 @@ class BalanceTests(unittest.TestCase):
             ("hat", "amount < target.CurrentHp", "amount <= target.CurrentHp"),
             ("hat", "!CombatManager.Instance.IsInProgress", "false"),
             ("hat", "CombatManager.Instance.IsOverOrEnding", "false"),
+            ("hat", "ShinGetterDamagePreviewPatch.IsPreview(timing)", "false"),
             ("hat", "TriggeredThisCombat = true;", "TriggeredThisCombat = false;"),
             ("hat", "_pendingForms = Array.Empty<ShinGetterForm>();", "// no clear"),
             ("hat", "new PowerVar<SGP_HotBlood>(1m)", "new PowerVar<SGP_HotBlood>(2m)"),

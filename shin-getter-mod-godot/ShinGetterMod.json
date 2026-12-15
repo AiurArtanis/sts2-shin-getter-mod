@@ -3,11 +3,11 @@
   "name": "真盖塔模组",
   "author": "Artanis",
   "description": "穿越时空来到高塔的真盖塔机器人",
-  "version": "v1.4.0-beta.114",
+  "version": "v1.4.1-beta.115",
 
   "has_pck": true,
   "has_dll": true,
   "dependencies": [],
   "affects_gameplay": true,
-  "min_game_version": "0.114.0"
+  "min_game_version": "0.115.0"
 }

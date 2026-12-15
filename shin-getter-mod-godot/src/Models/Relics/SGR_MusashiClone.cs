@@ -68,7 +68,7 @@ public sealed class SGR_MusashiClone : ShinGetterRelicBase
         return Task.CompletedTask;
     }
 
-    internal decimal PreventFatalHpLoss(Creature target, decimal amount)
+    internal decimal PreventFatalHpLoss(Creature target, decimal amount, DamagePreviewTiming timing)
     {
         if (target != Owner.Creature
             || TriggeredThisCombat
@@ -79,7 +79,7 @@ public sealed class SGR_MusashiClone : ShinGetterRelicBase
             || !CombatManager.Instance.IsInProgress
             || CombatManager.Instance.IsOverOrEnding)
             return amount;
-        if (ShinGetterDamagePreviewPatch.IsActive)
+        if (ShinGetterDamagePreviewPatch.IsPreview(timing))
             return 0m;
 
         _pendingShinDragon = target.HasPower<SGP_ShinForm>();
@@ -140,6 +140,7 @@ internal static class MusashiHatFatalDamagePatch
     [HarmonyPriority(Priority.Last - 2)]
     private static void PreventFatalDamage(
         Creature target,
+        DamagePreviewTiming timing,
         HpLossHookPhase phases,
         ref IEnumerable<AbstractModel> modifiers,
         ref decimal __result)
@@ -148,7 +149,7 @@ internal static class MusashiHatFatalDamagePatch
             || target.Player?.GetRelic<SGR_MusashiClone>() is not { } hat)
             return;
 
-        decimal amount = hat.PreventFatalHpLoss(target, __result);
+        decimal amount = hat.PreventFatalHpLoss(target, __result, timing);
         if (amount == __result)
             return;
 
