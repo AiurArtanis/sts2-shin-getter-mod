@@ -582,6 +582,65 @@ def prose_contracts():
              "finally", "stack.Remove(screen)", "SignalPlayerChoiceEnded")
 
 
+def room_preview_contracts(source):
+    show = body(source, "internal static void Show(CardPileAddResult added, EventRoom room)")
+    contains(show, "CardModel card = added.cardAdded;", "!LocalContext.IsMine(card)", "NCard.Create(card)",
+             "ReferenceEquals(manager.DebugOnlyGetState(), run)", "ReferenceEquals(run.CurrentRoom, room)",
+             "ReferenceEquals(card.Pile, deck)", "ReferenceEquals(node.Model, card)",
+             "manager.RoomExited += Cancel;", "node.TreeExiting += Detach;", "var map = ui.MapScreen;",
+             "if (map.IsOpen)", "map.Opened += Cancel;", "!map.IsOpen",
+             "deck.CardAddFinished += OnDeckRefreshed;", "ui.EventCardPreviewContainer.AddChildSafely(node);",
+             "entrance = node.CreateTween();", "Present(FlashModifiers)", "Present(Fly)")
+    already_open = body(show, "if (map.IsOpen)")
+    contains(already_open, "deck.InvokeCardAddFinished();", "return;")
+    require(show.index("if (map.IsOpen)") < show.index("NCard.Create(card)")
+            and show.index("map.Opened += Cancel;") < show.index("ui.EventCardPreviewContainer.AddChildSafely(node);"),
+            "Map opening must cancel before travel, even if the reward finished late")
+    detach = body(show, "void Detach()")
+    contains(detach, "detached = true;", "manager.RoomExited -= Cancel;", "node.TreeExiting -= Detach;",
+             "map.Opened -= Cancel;", "deck.CardAddFinished -= OnDeckRefreshed;", "entrance.Kill();")
+    cancel = body(show, "void Cancel()")
+    contains(cancel, "if (detached) return;", "Detach();", "if (ReferenceEquals(node.Model, card)) node.QueueFreeSafely();",
+             "if (!deckRefreshed", "deck.InvokeCardAddFinished();")
+    require(cancel.index("Detach();") < cancel.index("node.QueueFreeSafely()"), "Kill the tween before pool return")
+    guard = "if (!IsCurrent()) { Cancel(); return; }"
+    flash = body(show, "void FlashModifiers()")
+    fly = body(show, "void Fly()")
+    contains(flash, guard, "added.modifyingModels", "relic.Flash();", "node.FlashRelicOnCard(relic);")
+    contains(fly, guard, "NCardFlyVfx.Create(node, PileType.Deck, true, card.Owner.Character.TrailPath)",
+             "ui.TopBar.TrailContainer", "trails.AddChildSafely(flight);")
+    require(flash.index(guard) < flash.index("relic.Flash()") and fly.index(guard) < fly.index("NCardFlyVfx.Create(")
+            and show.index("Present(FlashModifiers)") < show.index("Present(Fly)")
+            and show.count("NCardFlyVfx.Create(") == show.count("node.QueueFreeSafely()") == 1,
+            "Delayed callbacks must still belong to the original room and card")
+    for forbidden in ("FreeChildren(", "GetChildren(", "GetProcessedTweens(", "HarmonyPatch", "CardPileCmd.Add(",
+                      "RelicCmd.Obtain", "Task.Delay", "await ", ".QueueFree();"):
+        require(forbidden not in source, f"Preview must stay local, non-blocking and visual only: {forbidden}")
+
+
+def check_room_preview():
+    source = read("src/Nodes/Events/ShinGetterEventCardPreview.cs")
+    room_preview_contracts(source)
+    mutations = [
+        ("manager.RoomExited += Cancel;", ""), ("manager.RoomExited -= Cancel;", ""),
+        ("map.Opened += Cancel;", ""), ("map.Opened -= Cancel;", ""),
+        ("if (map.IsOpen)", "if (false)"), ("!map.IsOpen", "true"),
+        ("ReferenceEquals(run.CurrentRoom, room)", "true"), ("entrance.Kill();", "entrance.Pause();"),
+        ("node.TreeExiting += Detach;", ""), ("node.QueueFreeSafely();", "ui.EventCardPreviewContainer.FreeChildren();"),
+        ("if (!IsCurrent()) { Cancel(); return; }", ""), ("deck.InvokeCardAddFinished();", ""),
+        ("deck.CardAddFinished -= OnDeckRefreshed;", ""), ("node.FlashRelicOnCard(relic);", ""),
+        ("NCardFlyVfx.Create(node, PileType.Deck, true", "NCardFlyVfx.Create(node, PileType.Deck, false"),
+    ]
+    for old, new in mutations:
+        require(old in source, f"Missing room preview mutation: {old}")
+        try:
+            room_preview_contracts(source.replace(old, new))
+        except AssertionError:
+            continue
+        raise AssertionError(f"Unsafe room preview accepted: {old}")
+    print(f"issue#289: room-scoped pickup and {len(mutations)} negative source checks PASS (not gameplay)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true", help="Run actual 109 CLR integration probe; no game scene/window")
@@ -592,6 +651,7 @@ def main():
     save_boundary_negative_contracts(events)
     if args.self_test_save_boundary:
         return
+    check_room_preview()
     native_event_contracts(events)
     routes = ROUTES
     require(len(routes) == 15 and sum(map(len, routes.values())) == 20, "fourth batch route quota")
