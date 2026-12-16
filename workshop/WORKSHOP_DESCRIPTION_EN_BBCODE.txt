@@ -2,6 +2,12 @@
 
 Pilot Shin Getter up the Spire. Switch between four forms and make transformation part of each turn's offense and defense.
 
+[h2]v1.4.1 · Quality of Life[/h2]
+[list]
+[*]Cards gained in the fourth wave of Event Invasions now appear on screen before flying into your deck. If a relic upgrades a card, the preview shows the upgraded version.
+[*]When a cheat command succeeds, the console closes for the player who entered it before the transformation begins.
+[/list]
+
 [h2]Four forms, one deck[/h2]
 [list]
 [*][b]Shin Getter 1:[/b] Build Vigor for powerful bursts of damage.
