@@ -8,13 +8,13 @@
 
 Shin Getter crosses space and time to climb the Spire. Shift between Shin Getter 1's explosive offense, Shin Getter 2's high-speed tactics, and Shin Getter 3's iron defense; then awaken Shin Getter Dragon and let the Getter Rays consume the tower. This is a gameplay character mod built around transformations, deckbuilding, and presentation, not a simple reskin.
 
-> Shin Getter Mod `v1.4.0` · Slay the Spire 2 stable `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> Shin Getter Mod `v1.4.1` · Slay the Spire 2 stable `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[Stable download](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [Previous releases](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[Stable download](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [Previous releases](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
 ## Versions and downloads
 
-- Game stable `0.111.1`: [stable ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0.zip).
+- Game stable `0.111.1`: [Latest stable release (download the ZIP under Assets)](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest).
 - Game `0.114.0 Beta`: [114 Beta ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip). Do not mix files from the two packages.
 - Game stable `0.109`: [previous stable v1.3.0 package](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip).
 - Game `0.111 Beta`: [previous v1.3.0 package for 111 Beta](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip).
@@ -39,7 +39,7 @@ Ki supports several high-impact effects. Evolution and Radiation create addition
 
 ## 📦 What's included
 
-Version `v1.4.0` includes:
+Version `v1.4.1` includes:
 
 - **82 cards** (including event and generated cards) spanning four forms and several core mechanics
 - **16 relics**, **7 potions**, and **2 enchantments**
@@ -52,6 +52,15 @@ Version `v1.4.0` includes:
 In a standard single-player Shin Getter run, complete the shared first meeting, then choose separate conversations with Ryoma, Hayato or Benkei. Their stories progress independently and relationships persist across runs. Reloading the same room restores the current conversation. Familiar themes unlock as bonds develop, with dedicated Neow and Architect dialogue and story callbacks.
 
 These stories do not replace the original event's combat, rewards or scoring. The `sgd` console command inspects and constructs bond progress; changing progress is a debugging operation.
+
+## v1.4.1
+
+Targets game version 0.111.1 (stable).
+
+### Quality of Life
+
+- Cards gained in the fourth wave of Event Invasions now appear on screen before flying into your deck. If a relic upgrades a card, the preview shows the upgraded version.
+- When a cheat command succeeds, the console closes for the player who entered it before the transformation begins.
 
 ## v1.4.0
 

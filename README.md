@@ -8,13 +8,13 @@
 
 让真盖塔穿越时空登上高塔。切换一号机的爆发、二号机的高速战术与三号机的钢铁防线，最终唤醒真盖塔龙，用盖塔射线吞没高塔。这里不是换一张角色皮肤，而是一套围绕变形、卡组与演出共同运转的玩法型角色 Mod。
 
-> 真盖塔模组 `v1.4.0` · 游戏正式版 `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> 真盖塔模组 `v1.4.1` · 游戏正式版 `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[正式版下载](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [历史版本](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[正式版下载](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [历史版本](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
 ## 版本与下载
 
-- 游戏正式 `0.111.1`：[正式版 ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0.zip)。
+- 游戏正式 `0.111.1`：[最新正式版（在 Assets 中下载 ZIP）](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest)。
 - 游戏 `0.114.0 Beta`：[114 Beta ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip)。不要混用两版文件。
 - 游戏正式 `0.109`：[历史正式包 v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip)。
 - 游戏 `0.111 Beta`：[历史 111 Beta 包 v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip)。
@@ -39,7 +39,7 @@
 
 ## 📦 内容一览
 
-`v1.4.0` 收录：
+`v1.4.1` 收录：
 
 - **82 张卡牌**（含事件与衍生卡），覆盖四种形态与多套核心机制
 - **16 个遗物**、**7 瓶药水**、**2 个附魔**
@@ -52,6 +52,15 @@
 在普通真盖塔单人局中，先与先古之民完成共同初见，再分别选择龙马、隼人或弁庆交流。三人的故事各自递进，关系进度会跨局保留；同房读档会恢复本次交谈。完成羁绊后还会出现熟人主题，涅奥和建筑师也有专属对白与前情回响。
 
 这些故事不替换原事件的战斗、奖励或评分。`sgd`控制台指令用于查看和构造羁绊进度；修改进度属于调试操作。
+
+## v1.4.1
+
+适配游戏正式版 0.111.1。
+
+### 体验优化
+
+- 第四批事件入侵中，获得的卡牌会先展示再飞入牌组。若遗物使卡牌升级，预览会显示升级后的卡牌。
+- 作弊指令成功触发时，发起者的控制台会先收起，再播放变形演出。
 
 ## v1.4.0
 

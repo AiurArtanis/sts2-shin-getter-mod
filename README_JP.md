@@ -8,13 +8,13 @@
 
 時空を越えた真ゲッターが塔へ挑みます。ゲッター1の爆発力、ゲッター2の高速戦術、ゲッター3の鉄壁の防御を切り替え、最後には真ゲッタードラゴンを目覚めさせてゲッターレイで塔を飲み込みましょう。単なる見た目変更ではなく、変形、デッキ構築、演出が一体となったプレイアブルキャラクターMODです。
 
-> 真ゲッターMOD `v1.4.0` · ゲーム正式版 `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> 真ゲッターMOD `v1.4.1` · ゲーム正式版 `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[正式版ダウンロード](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [旧バージョン](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[正式版ダウンロード](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [旧バージョン](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
 ## 対応バージョンとダウンロード
 
-- ゲーム正式版 `0.111.1`：[正式版 ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0.zip)。
+- ゲーム正式版 `0.111.1`：[最新の正式版（Assets から ZIP をダウンロード）](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest)。
 - ゲーム `0.114.0 Beta`：[114 Beta 版 ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip)。両パッケージのファイルを混在させないでください。
 - ゲーム正式版 `0.109`：[旧正式版v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip)。
 - ゲーム `0.111 Beta`：[旧v1.3.0の111 Beta用パッケージ](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip)。
@@ -39,7 +39,7 @@
 
 ## 📦 収録内容
 
-`v1.4.0` の収録内容：
+`v1.4.1` の収録内容：
 
 - 4形態と複数の主要メカニクスを扱う**カード82枚**（イベント・生成カードを含む）
 - **レリック16個**、**ポーション7種**、**エンチャント2種**
@@ -52,6 +52,15 @@
 通常の真ゲッターのシングルプレイでは、共通の初対面会話を終えてから竜馬・隼人・弁慶それぞれの会話を選べます。物語は別々に進み、関係の進行はランを越えて保存されます。同じ部屋の再開時には会話を復元します。絆が深まると顔なじみのテーマが現れ、ネオーや建築家には専用会話と過去の物語への言及もあります。
 
 元のイベントの戦闘・報酬・採点は置き換えません。`sgd`コンソールコマンドで絆の進行を確認・設定できますが、進行の変更はデバッグ操作です。
+
+## v1.4.1
+
+ゲーム正式版 0.111.1 に対応しています。
+
+### 遊びやすさの改善
+
+- 第4弾のイベント侵入で獲得したカードは、画面に表示されてからデッキに入るようになりました。レリックで強化された場合は、強化後のカードが表示されます。
+- チートコマンドが成功すると、変形演出が始まる前に、入力したプレイヤーのコンソールが閉じるようになりました。
 
 ## v1.4.0
 
