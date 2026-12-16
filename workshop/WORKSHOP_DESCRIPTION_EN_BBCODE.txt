@@ -8,6 +8,8 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [*]When a cheat command succeeds, the console closes for the player who entered it before the transformation begins.
 [/list]
 
+[b]Coming in v1.5.0:[/b] Revamped animations and combat choreography.
+
 [h2]Four forms, one deck[/h2]
 [list]
 [*][b]Shin Getter 1:[/b] Build Vigor for powerful bursts of damage.

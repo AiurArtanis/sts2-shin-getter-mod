@@ -62,6 +62,8 @@ Targets game version 0.111.1 (stable).
 - Cards gained in the fourth wave of Event Invasions now appear on screen before flying into your deck. If a relic upgrades a card, the preview shows the upgraded version.
 - When a cheat command succeeds, the console closes for the player who entered it before the transformation begins.
 
+**Coming in v1.5.0:** Revamped animations and combat choreography.
+
 ## v1.4.0
 
 Targets game version 0.111.1 (stable).
