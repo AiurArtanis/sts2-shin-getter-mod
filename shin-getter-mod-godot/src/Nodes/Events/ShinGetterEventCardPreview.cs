@@ -35,13 +35,22 @@ internal static class ShinGetterEventCardPreview
              + ui.EventCardPreviewContainer.GetChildCount() + ui.GridCardPreviewContainer.GetChildCount() > 50)
             return;
 
+        // Proceed opens the map immediately. RoomExited may be many seconds
+        // later, after the player has chosen the next map point.
+        var map = ui.MapScreen;
+        if (map.IsOpen)
+        {
+            deck.InvokeCardAddFinished();
+            return;
+        }
+
         NCard? node = NCard.Create(card);
         if (node == null) return;
         Tween? entrance = null;
         bool detached = false;
         bool deckRefreshed = false;
 
-        bool IsCurrent() => !detached && !manager.IsCleaningUp
+        bool IsCurrent() => !detached && !manager.IsCleaningUp && !map.IsOpen
             && ReferenceEquals(manager.DebugOnlyGetState(), run) && ReferenceEquals(run.CurrentRoom, room)
             && ReferenceEquals(card.Pile, deck) && ReferenceEquals(node.Model, card)
             && node.IsInsideTree() && !node.IsQueuedForDeletion();
@@ -52,6 +61,7 @@ internal static class ShinGetterEventCardPreview
         {
             detached = true;
             manager.RoomExited -= Cancel;
+            map.Opened -= Cancel;
             deck.CardAddFinished -= OnDeckRefreshed;
             node.TreeExiting -= Detach;
             // Pooled NCards can re-enter the tree. A paused, bound tween must
@@ -118,6 +128,7 @@ internal static class ShinGetterEventCardPreview
         {
             node.TreeExiting += Detach;
             manager.RoomExited += Cancel;
+            map.Opened += Cancel;
             deck.CardAddFinished += OnDeckRefreshed;
             ui.EventCardPreviewContainer.AddChildSafely(node);
             if (!IsCurrent()) { Cancel(); return; }

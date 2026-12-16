@@ -660,12 +660,18 @@ def room_preview_contracts(source):
     contains(show, "CardModel card = added.cardAdded;", "!LocalContext.IsMine(card)", "NCard.Create(card)",
              "ReferenceEquals(manager.DebugOnlyGetState(), run)", "ReferenceEquals(run.CurrentRoom, room)",
              "ReferenceEquals(card.Pile, deck)", "ReferenceEquals(node.Model, card)",
-             "manager.RoomExited += Cancel;", "node.TreeExiting += Detach;",
+             "manager.RoomExited += Cancel;", "node.TreeExiting += Detach;", "var map = ui.MapScreen;",
+             "if (map.IsOpen)", "map.Opened += Cancel;", "!map.IsOpen",
              "deck.CardAddFinished += OnDeckRefreshed;", "ui.EventCardPreviewContainer.AddChildSafely(node);",
              "entrance = node.CreateTween();", "Present(FlashModifiers)", "Present(Fly)")
+    already_open = body(show, "if (map.IsOpen)")
+    contains(already_open, "deck.InvokeCardAddFinished();", "return;")
+    require(show.index("if (map.IsOpen)") < show.index("NCard.Create(card)")
+            and show.index("map.Opened += Cancel;") < show.index("ui.EventCardPreviewContainer.AddChildSafely(node);"),
+            "Map opening must cancel before travel, even if the reward finished late")
     detach = body(show, "void Detach()")
     contains(detach, "detached = true;", "manager.RoomExited -= Cancel;", "node.TreeExiting -= Detach;",
-             "deck.CardAddFinished -= OnDeckRefreshed;", "entrance.Kill();")
+             "map.Opened -= Cancel;", "deck.CardAddFinished -= OnDeckRefreshed;", "entrance.Kill();")
     cancel = body(show, "void Cancel()")
     contains(cancel, "if (detached) return;", "Detach();", "if (ReferenceEquals(node.Model, card)) node.QueueFreeSafely();",
              "if (!deckRefreshed", "deck.InvokeCardAddFinished();")
@@ -690,6 +696,8 @@ def check_room_preview():
     room_preview_contracts(source)
     mutations = [
         ("manager.RoomExited += Cancel;", ""), ("manager.RoomExited -= Cancel;", ""),
+        ("map.Opened += Cancel;", ""), ("map.Opened -= Cancel;", ""),
+        ("if (map.IsOpen)", "if (false)"), ("!map.IsOpen", "true"),
         ("ReferenceEquals(run.CurrentRoom, room)", "true"), ("entrance.Kill();", "entrance.Pause();"),
         ("node.TreeExiting += Detach;", ""), ("node.QueueFreeSafely();", "ui.EventCardPreviewContainer.FreeChildren();"),
         ("if (!IsCurrent()) { Cancel(); return; }", ""), ("deck.InvokeCardAddFinished();", ""),
