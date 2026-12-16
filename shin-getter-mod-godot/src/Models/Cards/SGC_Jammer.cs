@@ -18,6 +18,9 @@ public sealed class SGC_Jammer : ShinGetterCardBase
 {
     public override bool GainsBlock => true;
 
+    // Getter 2 is the transformation target, not a condition for a bonus.
+    protected override bool ShouldGlowGoldInternal => false;
+
     public override IEnumerable<CardKeyword> CanonicalKeywords => new[] { CardKeyword.Ethereal };
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         new DynamicVar[] { new BlockVar(10m, ValueProp.Move) };
