@@ -603,10 +603,11 @@ def reward_feedback_contracts(events):
              "added.success", "!NonInteractiveMode.IsActive", "!RunManager.Instance.IsCleaningUp",
              "ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), run)", "ReferenceEquals(run.CurrentRoom, room)",
              "owner.Deck.Cards.Contains(added.cardAdded)", "catch (Exception ex)")
-    preview = "CardCmd.PreviewCardPileAdd(added, style: CardPreviewStyle.EventLayout);"
+    preview = "ShinGetterEventCardPreview.Show(added, current);"
     contains(commit, preview)
     require(commit.index("return false;") < commit.index("try") < commit.index(preview) < commit.index("catch")
-            and events.count("PreviewCardPileAdd(") == 1 and commit.count("grant()") == 1,
+            and events.count("ShinGetterEventCardPreview.Show(") == 1 and "PreviewCardPileAdd(" not in events
+            and commit.count("grant()") == 1,
             "Preview the native receipt once, outside rollback and restore")
     execute = body(events, "private static async Task<bool> ExecuteFourth(")
     direct = body(events, "private static async Task<CardPileAddResult> AddFourthCard<T>(")
@@ -640,7 +641,7 @@ def reward_feedback_negatives(events):
         ("ReferenceEquals(result.cardAdded.Owner, owner)", "true"),
         ("owner.Deck.Cards.Contains(result.cardAdded)", "owner.Deck.Cards.Contains(card)"),
         ("if (!result.success", "if (!ReferenceEquals(result.cardAdded, card) || !result.success"),
-        ("CardCmd.PreviewCardPileAdd(added,", "CardCmd.PreviewCardPileAdd(default,"),
+        ("ShinGetterEventCardPreview.Show(added,", "ShinGetterEventCardPreview.Show(default,"),
         ("current.ModelId == model.Id && ReferenceEquals(run.CurrentRoom, room)", "current.ModelId == model.Id"),
         ("await RelicCmd.Obtain<SGR_Ember>(owner);", "(await RelicCmd.Obtain<SGR_Ember>(owner)).Flash();"),
     ]
@@ -652,6 +653,57 @@ def reward_feedback_negatives(events):
             continue
         raise AssertionError(f"Unsafe pickup change accepted: {old}")
     print(f"issue#289: five card routes, native relic pickup and {len(variants)} negative source checks PASS (not visual acceptance)")
+
+
+def room_preview_contracts(source):
+    show = body(source, "internal static void Show(CardPileAddResult added, EventRoom room)")
+    contains(show, "CardModel card = added.cardAdded;", "!LocalContext.IsMine(card)", "NCard.Create(card)",
+             "ReferenceEquals(manager.DebugOnlyGetState(), run)", "ReferenceEquals(run.CurrentRoom, room)",
+             "ReferenceEquals(card.Pile, deck)", "ReferenceEquals(node.Model, card)",
+             "manager.RoomExited += Cancel;", "node.TreeExiting += Detach;",
+             "deck.CardAddFinished += OnDeckRefreshed;", "ui.EventCardPreviewContainer.AddChildSafely(node);",
+             "entrance = node.CreateTween();", "Present(FlashModifiers)", "Present(Fly)")
+    detach = body(show, "void Detach()")
+    contains(detach, "detached = true;", "manager.RoomExited -= Cancel;", "node.TreeExiting -= Detach;",
+             "deck.CardAddFinished -= OnDeckRefreshed;", "entrance.Kill();")
+    cancel = body(show, "void Cancel()")
+    contains(cancel, "if (detached) return;", "Detach();", "if (ReferenceEquals(node.Model, card)) node.QueueFreeSafely();",
+             "if (!deckRefreshed", "deck.InvokeCardAddFinished();")
+    require(cancel.index("Detach();") < cancel.index("node.QueueFreeSafely()"), "Kill the tween before pool return")
+    guard = "if (!IsCurrent()) { Cancel(); return; }"
+    flash = body(show, "void FlashModifiers()")
+    fly = body(show, "void Fly()")
+    contains(flash, guard, "added.modifyingModels", "relic.Flash();", "node.FlashRelicOnCard(relic);")
+    contains(fly, guard, "NCardFlyVfx.Create(node, PileType.Deck, true, card.Owner.Character.TrailPath)",
+             "ui.TopBar.TrailContainer", "trails.AddChildSafely(flight);")
+    require(flash.index(guard) < flash.index("relic.Flash()") and fly.index(guard) < fly.index("NCardFlyVfx.Create(")
+            and show.index("Present(FlashModifiers)") < show.index("Present(Fly)")
+            and show.count("NCardFlyVfx.Create(") == show.count("node.QueueFreeSafely()") == 1,
+            "Delayed callbacks must still belong to the original room and card")
+    for forbidden in ("FreeChildren(", "GetChildren(", "GetProcessedTweens(", "HarmonyPatch", "CardPileCmd.Add(",
+                      "RelicCmd.Obtain", "Task.Delay", "await ", ".QueueFree();"):
+        require(forbidden not in source, f"Preview must stay local, non-blocking and visual only: {forbidden}")
+
+
+def check_room_preview():
+    source = read("src/Nodes/Events/ShinGetterEventCardPreview.cs")
+    room_preview_contracts(source)
+    mutations = [
+        ("manager.RoomExited += Cancel;", ""), ("manager.RoomExited -= Cancel;", ""),
+        ("ReferenceEquals(run.CurrentRoom, room)", "true"), ("entrance.Kill();", "entrance.Pause();"),
+        ("node.TreeExiting += Detach;", ""), ("node.QueueFreeSafely();", "ui.EventCardPreviewContainer.FreeChildren();"),
+        ("if (!IsCurrent()) { Cancel(); return; }", ""), ("deck.InvokeCardAddFinished();", ""),
+        ("deck.CardAddFinished -= OnDeckRefreshed;", ""), ("node.FlashRelicOnCard(relic);", ""),
+        ("NCardFlyVfx.Create(node, PileType.Deck, true", "NCardFlyVfx.Create(node, PileType.Deck, false"),
+    ]
+    for old, new in mutations:
+        require(old in source, f"Missing room preview mutation: {old}")
+        try:
+            room_preview_contracts(source.replace(old, new))
+        except AssertionError:
+            continue
+        raise AssertionError(f"Unsafe room preview accepted: {old}")
+    print(f"issue#289: room-scoped pickup and {len(mutations)} negative source checks PASS (not gameplay)")
 
 
 def brain_reward_negative_contracts(events):
@@ -742,6 +794,7 @@ def main():
     brain_reward_negative_contracts(events)
     reward_feedback_contracts(events)
     reward_feedback_negatives(events)
+    check_room_preview()
     native_event_contracts(events)
     routes = ROUTES
     require(len(routes) == 15 and sum(map(len, routes.values())) == 20, "fourth batch route quota")

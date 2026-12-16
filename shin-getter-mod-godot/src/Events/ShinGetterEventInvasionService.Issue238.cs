@@ -610,7 +610,7 @@ internal static partial class ShinGetterEventInvasionService
                 && ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), run)
                 && room is EventRoom current && current.ModelId == model.Id && ReferenceEquals(run.CurrentRoom, room)
                 && owner.Deck.Cards.Contains(added.cardAdded))
-                CardCmd.PreviewCardPileAdd(added, style: CardPreviewStyle.EventLayout);
+                ShinGetterEventCardPreview.Show(added, current);
         }
         catch (Exception ex)
         {
