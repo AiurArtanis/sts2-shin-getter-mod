@@ -45,5 +45,6 @@ internal static class NShinGetterCharacterSelectBackground
         background.Scale = Vector2.One;
         background.Position = localTopLeft;
         background.Size = localBottomRight - localTopLeft;
+        NShinGetterFormation.Install(background);
     }
 }
