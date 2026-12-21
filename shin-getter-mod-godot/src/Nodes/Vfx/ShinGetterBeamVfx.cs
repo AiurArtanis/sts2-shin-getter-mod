@@ -31,6 +31,7 @@ internal static class ShinGetterBeamVfx
         if (livingTargets.Count == 0)
             return;
 
+        var room = NCombatRoom.Instance;
         NHyperbeamVfx? beam = CreateBeam(owner, livingTargets.Last());
         if (beam != null)
         {
@@ -42,8 +43,10 @@ internal static class ShinGetterBeamVfx
             await Cmd.Wait(NHyperbeamVfx.hyperbeamAnticipationDuration);
         }
 
+        if (room == null || !ShinGetterCombatVfx.IsCurrentRoom(room)) return;
         foreach (Creature target in livingTargets)
         {
+            if (!target.IsAlive || !GodotObject.IsInstanceValid(room.GetCreatureNode(target))) continue;
             NHyperbeamImpactVfx? impact = NHyperbeamImpactVfx.Create(owner, target);
             if (impact == null)
                 continue;
