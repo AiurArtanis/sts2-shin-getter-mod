@@ -15,23 +15,27 @@ def localized(lang, table):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def check_fatal_examples():
-    # Static test vectors: (eligible before this hit, actual receiver, WasTargetKilled).
-    # The game still has to supply these snapshots/results in native combat.
+def check_kill_examples():
+    # Static examples, not gameplay evidence. Each group is one hit from this attack:
+    # (receiver, opposing side, WasTargetKilled). Deaths outside these receipts do not count.
     cases = [
-        ("Surprise", [({"merc"}, "merc", True), ({"sneaky", "fat"}, "fat", False),
-                      ({"sneaky", "fat"}, "fat", True)], 4),
-        ("Reattach", [(set(), "segment1", True), ({"segment2"}, "segment2", True)], 2),
-        ("Minion", [({"leader"}, "minion", True)], 0),
-        ("Two kills, third alive", [({"a", "b", "c"}, "a", True), ({"b", "c"}, "b", True)], 4),
-        ("Lost eligibility", [({"a"}, "a", False), (set(), "a", True)], 0),
+        ("THE_KIN_BOSS survives", [[("minion1", True, True)], [("minion2", True, True)]], 4),
+        ("07 Reattach, other enemy alive", [[("segment1", True, True)], [("segment2", True, True)]], 4),
+        ("Surprise reinforcements", [[("merc", True, True)], [("fat", True, False)], [("fat", True, True)]], 4),
+        ("Duplicate receipt", [[("a", True, True), ("a", True, True)]], 2),
+        ("One death over two hits", [[("a", True, False)], [("a", True, True)]], 2),
+        ("Killed again after revival", [[("a", True, True)], [("a", True, True)]], 4),
+        ("Ally or redirected self damage", [[("ally", False, True)]], 0),
+        ("Enemy killed by another source", [[("a", True, False)]], 0),
+        ("Zero hits", [], 0),
     ]
     for name, hits, expected in cases:
-        assert sum(2 for eligible, receiver, killed in hits if killed and receiver in eligible) == expected, name
+        kills = sum(len({receiver for receiver, enemy, killed in hit if enemy and killed}) for hit in hits)
+        assert 2 * kills == expected, name
 
 
 def check_cards():
-    check_fatal_examples()
+    check_kill_examples()
     thunder = source("Models/Cards/SGC_PoseidonThunder")
     assert "new DamageVar(7m," in thunder and "Damage.Upgrade" not in thunder
     assert thunder.count(".UpgradeValueBy(2m)") == 3
@@ -44,11 +48,12 @@ def check_cards():
     assert "ResolveEnergyXValue() + (IsUpgraded ? 1 : 0)" in liger
     assert liger.index("Apply<BufferPower>") < liger.index("if (x <= 0)") < liger.index("TargetingRandomOpponents")
     assert liger.count("DamageCmd.Attack(") == liger.count(".Execute(choiceContext)") == 1
-    before_hit = liger.split(".BeforeDamage(() =>", 1)[1].split("return Task.CompletedTask;", 1)[0]
-    assert "eligibleByHit.Add(CombatState.GetOpponentsOf(Owner.Creature)" in before_hit
-    assert "enemy.IsAlive && enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal())" in before_hit
-    assert "attack.Results.Zip(eligibleByHit)" in liger and "SelectMany" not in liger
-    assert "result.WasTargetKilled && eligible.Remove(result.Receiver)" in liger
+    assert ".WithHitCount(x)" in liger and ".AfterAttackerAnim(AccelerateFollowupAnimations(x))" in liger
+    assert "Fatal" not in liger and "BeforeDamage" not in liger and "ExtraHoverTips" not in liger
+    assert "attack.Results.Sum(hit => hit" in liger
+    assert "result.WasTargetKilled && result.Receiver.Side != Owner.Creature.Side" in liger
+    assert ".Select(result => result.Receiver)" in liger and ".Distinct().Count()" in liger
+    assert liger.count("PowerCmd.Apply<SGP_Ki>") == 1 and "if (kills > 0)" in liger
     assert 'kills * DynamicVars["SGP_Ki"].BaseValue' in liger
     wane = source("Models/Powers/SGP_Wane")
     assert wane.count("!props.HasFlag(SGP_FightingSpirit.CounterDamage)") == 2
@@ -59,8 +64,13 @@ def check_cards():
     assert power.index("AfterEnergyReset") < power.index("CreateCard<SGC_Ki>") < power.index("if (_upgraded)")
     assert power.index("if (_upgraded)") < power.index("CardCmd.Upgrade(card)") < power.index("AddGeneratedCardToCombat")
     assert "SGC_Spirit or SGC_SuperKi" in source("Models/Cards/ShinGetterCardBase")
-    for lang in ("zhs", "eng", "jpn"):
+    kill_text = {"zhs": "每击杀一名敌人", "eng": "for each enemy killed by this attack", "jpn": "敵を1体倒すたびに"}
+    for lang, phrase in kill_text.items():
         cards, powers = localized(lang, "cards"), localized(lang, "powers")
+        description = cards["S_G_C_LIGER_ASSAULT.description"]
+        assert phrase in description and not any(word in description for word in ("Fatal", "致命", "爪牙"))
+        if lang == "zhs":
+            assert "若击杀了至少一名敌人" in cards["S_G_C_TOMAHAWK_FURY.description"]
         for token in ("Damage", "SGP_Ki", "BufferPower", "IfUpgraded:show:+1"):
             assert "{" + token in cards["S_G_C_LIGER_ASSAULT.description"]
         assert "\n[white]" in cards["S_G_C_POSEIDON_THUNDER.description"]
