@@ -111,6 +111,7 @@ public sealed class SGE_GetterMandala : EventModel
             options.Add(new EventOption(this, UpgradeGetterCards, InitialOptionKey("GUARDIAN_GOD")));
 
         options.Add(CardReward<SGC_AntiEvolution>("IRON_GETTER"));
+        options.Add(CardReward<SGC_BackupPlan>("GETTER_ARC"));
         return options;
     }
 
