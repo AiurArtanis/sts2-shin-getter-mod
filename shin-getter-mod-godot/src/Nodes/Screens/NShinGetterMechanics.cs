@@ -8,6 +8,7 @@ internal sealed partial class NShinGetterMechanics : Node2D
 {
     internal float[][]? Jets;
     internal float[][]? Wheels;
+    internal float[][]? FrontWheels;
     internal float[][][]? Tracks;
     private static readonly Color Ink = new("09080d");
     private static readonly Color Paper = new("fffef6");
@@ -32,6 +33,9 @@ internal sealed partial class NShinGetterMechanics : Node2D
             foreach (var path in Tracks) Belt(path);
         if (Wheels != null)
             foreach (var wheel in Wheels) Wheel(wheel);
+        // Both front hubs sit in front of the track assemblies, including their road wheels.
+        if (FrontWheels != null)
+            foreach (var wheel in FrontWheels) FrontWheel(wheel);
     }
 
     private void Jet(float[] p, int side)
@@ -140,6 +144,28 @@ internal sealed partial class NShinGetterMechanics : Node2D
         DrawColoredPolygon(_band, color);
     }
 
+    private float WheelAngle => -_phase * 3f;
+
+    private void FrontWheel(float[] wheel)
+    {
+        // Keep the axle and projected rim stationary. Cover the painted slash before
+        // drawing the turning crossbar inside the same foreshortened wheel plane.
+        float r = wheel[2];
+        DrawSetTransform(new Vector2(wheel[0], wheel[1]), wheel[4], new Vector2(wheel[3], 1f));
+        // Only the inboard tire needs a white underside against the black track housing.
+        float lip = wheel[5];
+        DrawCircle(Vector2.Zero, r + lip + 4f, Ink, true, -1f, true);
+        if (lip > 0)
+            DrawArc(Vector2.Zero, r + lip, 0.55f, 1.94f, 24, Paper, 2.65f, true);
+        DrawCircle(Vector2.Zero, r, Paper, true, -1f, true);
+        DrawCircle(Vector2.Zero, r * 0.69f, Ink, true, -1f, true);
+        DrawCircle(Vector2.Zero, r * 0.51f, Paper, true, -1f, true);
+        Vector2 spoke = Vector2.Right.Rotated(WheelAngle - 0.8f - wheel[4]) * (r * 0.56f);
+        DrawLine(-spoke, spoke, Ink, r * 0.34f, true);
+        DrawCircle(spoke * 0.75f, r * 0.075f, Paper, true, -1f, true);
+        DrawSetTransform(Vector2.Zero);
+    }
+
     private void Wheel(float[] wheel)
     {
         // The near face is foreshortened. Keep its ellipse fixed while the spokes turn.
@@ -149,7 +175,7 @@ internal sealed partial class NShinGetterMechanics : Node2D
         DrawArc(Vector2.Zero, r * 0.86f, 0, Mathf.Tau, 40, new Color("504c59"), 2f, true);
         for (int spoke = 0; spoke < 3; ++spoke)
         {
-            float a = -_phase * 3f + spoke * Mathf.Tau / 3f;
+            float a = WheelAngle + spoke * Mathf.Tau / 3f;
             DrawArc(Vector2.Zero, r * 0.78f, a, a + 1.02f, 12, spoke == 0 ? Paper : new Color("888498"), 3f, true);
         }
         DrawCircle(Vector2.Zero, r * 0.2f, new Color("84818a"));
