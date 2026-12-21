@@ -17,6 +17,7 @@ internal sealed partial class NShinGetterFormation : Node2D
     private NShinGetterMechanics _drill = null!;
     private NShinGetterMechanics _tracks = null!;
     private Sprite2D _axe = null!;
+    private float _bodyMotion;
     private double _elapsed;
 
     internal static void Install(Control screen)
@@ -41,6 +42,7 @@ internal sealed partial class NShinGetterFormation : Node2D
     {
         using var file = JsonDocument.Parse(FileAccess.GetFileAsString(Root + "formation.json"));
         var plan = file.RootElement;
+        _bodyMotion = plan.GetProperty("bodyMotion").GetSingle();
         var ink = GD.Load<Texture2D>(Root + "formation.png") ?? throw new InvalidOperationException("formation");
         var blade = GD.Load<Texture2D>(Root + "tomahawk.svg") ?? throw new InvalidOperationException("tomahawk");
         var matte = new ShaderMaterial
@@ -65,14 +67,10 @@ internal sealed partial class NShinGetterFormation : Node2D
         {
             var parent = _models[part[1].GetString()!].GetChild<Node2D>(0);
             var pivot = Point(part, 2);
-            var points = part[5];
-            var uv = new Vector2[points.GetArrayLength() / 2];
+            var uv = Points(part[5]);
             var polygon = new Vector2[uv.Length];
             for (int i = 0; i < uv.Length; ++i)
-            {
-                uv[i] = Point(points, 2 * i);
                 polygon[i] = uv[i] - pivot;
-            }
             var mesh = new Polygon2D
             {
                 Name = part[0].GetString()!, Position = pivot, Texture = ink, Material = matte,
@@ -83,16 +81,30 @@ internal sealed partial class NShinGetterFormation : Node2D
         }
         _axe = new Sprite2D { Name = "Tomahawk", Texture = blade, Centered = false, Position = new Vector2(610, -140) };
         one.AddChild(_axe);
+        // Mask the painted tread highlights, leaving the fork of the near wheel exposed.
+        three.AddChild(new Polygon2D
+        {
+            Name = "TrackBacking", Color = new Color("09080d"), Polygon = Points(plan.GetProperty("trackBacking"))
+        });
         _tracks = new NShinGetterMechanics
         {
             Name = "RunningGear", Tracks = plan.GetProperty("tracks").Deserialize<float[][][]>()!,
-            Wheels = plan.GetProperty("wheels").Deserialize<float[][]>()!
+            Wheels = plan.GetProperty("wheels").Deserialize<float[][]>()!,
+            FrontWheels = plan.GetProperty("frontWheels").Deserialize<float[][]>()!
         };
         three.AddChild(_tracks);
     }
 
     private static Vector2 Point(JsonElement array, int index) =>
         new(array[index].GetSingle(), array[index + 1].GetSingle());
+
+    private static Vector2[] Points(JsonElement array)
+    {
+        var points = new Vector2[array.GetArrayLength() / 2];
+        for (int i = 0; i < points.Length; ++i)
+            points[i] = Point(array, 2 * i);
+        return points;
+    }
 
     public override void _Process(double delta)
     {
@@ -110,12 +122,12 @@ internal sealed partial class NShinGetterFormation : Node2D
         Position = (size - new Vector2(1920, 1080) * factor) * new Vector2(0.72f, 0.5f);
         float phase = (float)_elapsed * Mathf.Tau / 12f;
         float rise = Mathf.Sin(phase * 3f);
-        _models["one"].Position = new Vector2(1444 + 5 * Mathf.Cos(phase * 3f), 338 - 8 * rise);
-        _models["one"].Rotation = 0.009f * Mathf.Sin(3f * phase + 0.5f);
+        _models["one"].Position = new Vector2(1444, 338) + _bodyMotion * new Vector2(5 * Mathf.Cos(phase * 3f), -8 * rise);
+        _models["one"].Rotation = _bodyMotion * 0.009f * Mathf.Sin(3f * phase + 0.5f);
         foreach (var (wing, angle) in _wings)
             wing.RotationDegrees = angle * Mathf.Sin(phase * 3f - 0.65f);
-        _models["two"].Position = new Vector2(851 + 3f * rise, 546 + 7f * Mathf.Sin(phase * 4f + 0.2f));
-        _models["three"].Position = new Vector2(1546, 793 + 1.4f * Mathf.Sin(phase * 12f));
+        _models["two"].Position = new Vector2(851, 546) + _bodyMotion * new Vector2(3f * rise, 7f * Mathf.Sin(phase * 4f + 0.2f));
+        _models["three"].Position = new Vector2(1546, 793 + _bodyMotion * 1.4f * Mathf.Sin(phase * 12f));
         _drill.Advance(phase);
         _tracks.Advance(phase);
         QueueRedraw();
