@@ -77,7 +77,7 @@
   "S_G_C_DARK_CAPE.title": "Black Cape",
   "S_G_C_DARK_CAPE.description": "Gain {Block:diff()} [gold]Block[/gold]. This turn, whenever [gold]Block[/gold] fully blocks damage, deal {Damage:diff()} damage to ALL enemies.\n[red]Shin Getter 1[/red]: Gain 3 [gold]Airborne[/gold].",
   "S_G_C_BACKUP_PLAN.title": "Backup Plan",
-  "S_G_C_BACKUP_PLAN.description": "Gain {Block:diff()} Block.\nExhaust any number of cards in your hand. For each card type Exhausted, draw 1 card.\n[white]Shin Getter 2[/white]: Gain {Energy:energyIcons()}.",
+  "S_G_C_BACKUP_PLAN.description": "Exhaust any number of cards in hand. Draw 1 card per type Exhausted. Gain {Block:diff()} Block.\n[red]Shin Getter 1[/red]: Gain {SGP_Ki:diff()} [gold]Ki[/gold].\n[white]Shin Getter 2[/white]: Gain {Energy:energyIcons()}.\n[yellow]Shin Getter 3[/yellow]: Gain {SGP_Indomitable:diff()} [gold]Persist[/gold].",
   "S_G_C_BACKUP_PLAN.selectionScreenPrompt": "Choose any number of cards to Exhaust.",
   "S_G_C_GRAPPLE.title": "Grapple",
   "S_G_C_GRAPPLE.description": "Apply {WeakPower:diff()} [gold]Weak[/gold]. Multi-hit attacks hit {SGP_Grapple:diff()} fewer time(s) this turn.\n[yellow]Shin Getter 3[/yellow]: The enemy loses {StrengthPower:diff()} [gold]Strength[/gold].",

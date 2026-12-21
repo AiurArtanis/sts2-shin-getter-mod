@@ -58,6 +58,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["辐射"] = _ => HoverTipFactory.FromPower<SGP_Radiation>(),
             ["衰退"] = _ => HoverTipFactory.FromPower<SGP_Wane>(),
             ["热血"] = _ => HoverTipFactory.FromPower<SGP_HotBlood>(),
+            ["不屈"] = _ => HoverTipFactory.FromPower<SGP_Indomitable>(),
             ["延时伤害"] = _ => HoverTipFactory.FromPower<SGP_DelayDamage>(),
             ["封印"] = _ => HoverTipFactory.FromPower<SGP_Seal>(),
             ["分身"] = _ => HoverTipFactory.FromPower<SGP_Shade>(),
@@ -84,7 +85,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_AntiEvolution"] = new[] { "进化", "封印" },
             ["SGC_Avalanche"] = new[] { "格挡", "覆甲", "三号机" },
             ["SGC_AwakenedSoul"] = new[] { "精神" },
-            ["SGC_BackupPlan"] = new[] { "二号机", "能量" },
+            ["SGC_BackupPlan"] = new[] { "格挡", "一号机", "气力", "二号机", "能量", "三号机", "不屈", "延时伤害" },
             ["SGC_BlackArmor"] = new[] { "格挡", "一号机", "易伤", "虚弱", "脆弱" },
             ["SGC_BoldPlan"] = new[] { "辐射", "气力", "二号机" },
             ["SGC_ChainReaction"] = new[] { "活力", "再生", "覆甲" },
@@ -159,6 +160,7 @@ public abstract class ShinGetterCardBase : CardModel
     private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> ContextualHoverTipExclusions =
         new Dictionary<string, IReadOnlySet<string>>
         {
+            ["SGC_BackupPlan"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
             ["SGC_Insight"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
             ["SGC_Desperation"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
         };

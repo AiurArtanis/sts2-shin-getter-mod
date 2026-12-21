@@ -51,7 +51,7 @@ assert "BuildOptionPool().UnstableShuffle(Rng).Take(3).ToList()" in "".join(init
 assert initial.count("options.Add(") == 1 and initial.index(".Take(3)") < initial.index('InitialOptionKey("IGNORE")')
 pool = event.split("private List<EventOption> BuildOptionPool()", 1)[1].split("return options;", 1)[0]
 keys = re.findall(r'(?:InitialOptionKey|CardReward<\w+>)\("(\w+)"\)', pool)
-assert len(keys) == len(set(keys)) == 7 and "IGNORE" not in keys
+assert len(keys) == len(set(keys)) == 8 and "IGNORE" not in keys
 assert "Rng" not in pool and "CreateCard" not in pool
 grant = event.split("private EventOption CardReward<T>", 1)[1].split("private async Task ReplaceGetterFurnace", 1)[0]
 assert "InitialOptionKey(pageName), HoverTipFactory.FromCard<T>()" in grant
@@ -70,4 +70,24 @@ for power in ("SGP_Evolution", "SGP_Seal"):
     assert f'DynamicVars["{power}"].UpgradeValueBy(1m)' in iron
     assert f'DynamicVars["{power}"].BaseValue' in iron
 
-print("Mandala static checks passed: registration, event pool, deck grant, Iron Getter and three languages.")
+check_reward("SGC_BackupPlan", "S_G_C_BACKUP_PLAN", "GETTER_ARC", ["Block", "SGP_Ki", "Energy", "SGP_Indomitable"])
+arc = read("src/Models/Cards/SGC_BackupPlan.cs")
+assert "base(2, CardType.Skill, TargetType.Self)" in arc
+assert "EnergyCost.UpgradeBy(-1)" in arc and "UpgradeValueBy" not in arc
+assert "GainsBlock => true" in arc and "new BlockVar(5m, ValueProp.Move)" in arc
+assert "new CardSelectorPrefs(SelectionScreenPrompt, 0, hand.Count)" in arc
+assert "selected.Select(card => card.Type).Distinct().Count()" in arc
+assert arc.index("GainBlock(") < arc.index("FromHand(") < arc.index("CardCmd.Exhaust(") < arc.index("Draw(choiceContext, distinctTypes, Owner)")
+assert "else if" not in arc and "new EnergyVar(1)" in arc
+for form, effect in enumerate(("Apply<SGP_Ki>", "GainEnergy(", "Apply<SGP_Indomitable>"), 1):
+    branch = f"if (HasForm(Owner, ShinGetterForm.Getter{form}))"
+    assert arc.index(branch) > arc.index("CardPileCmd.Draw(")
+    assert effect in arc.split(branch)[1].split(";")[0]
+for power in ("SGP_Ki", "SGP_Indomitable"):
+    assert f"new PowerVar<{power}>(1m)" in arc and f'DynamicVars["{power}"].BaseValue' in arc
+for language in ("zhs", "eng", "jpn"):
+    cards = table(language, "cards")
+    assert cards["S_G_C_BACKUP_PLAN.selectionScreenPrompt"].strip()
+    assert table(language, "powers")["S_G_P_INDOMITABLE.title"] in cards["S_G_C_BACKUP_PLAN.description"]
+
+print("Mandala static checks passed: registration, event pool, deck grant, Iron Getter, Getter Arc and three languages.")
