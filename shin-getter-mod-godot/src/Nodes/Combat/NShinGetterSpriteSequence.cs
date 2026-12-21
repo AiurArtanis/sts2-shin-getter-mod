@@ -138,6 +138,7 @@ internal static class NShinGetterSpriteSequence
 
     public static void EnsureIdleLoaded(AnimatedSprite2D sprite)
     {
+        NShinGetterSpine.Attach(sprite);
         SpriteFrames frames = sprite.SpriteFrames ?? new SpriteFrames();
         sprite.SpriteFrames = frames;
         LoadPingPongAnimation(frames, IdleAnimationName, IdleFrameDirectory, IdleMaxFrames, IdleFramesPerSecond, loop: true);
@@ -162,6 +163,7 @@ internal static class NShinGetterSpriteSequence
 
     public static void EnsureGetterTwoIdleLoaded(AnimatedSprite2D sprite)
     {
+        NShinGetterSpine.Attach(sprite);
         SpriteFrames frames = sprite.SpriteFrames ?? new SpriteFrames();
         sprite.SpriteFrames = frames;
         LoadPingPongAnimation(frames, IdleAnimationName, GetterTwoIdleFrameDirectory, GetterTwoIdleMaxFrames, IdleFramesPerSecond, loop: true);
@@ -185,6 +187,7 @@ internal static class NShinGetterSpriteSequence
 
     public static void EnsureGetterThreeIdleLoaded(AnimatedSprite2D sprite)
     {
+        NShinGetterSpine.Attach(sprite);
         SpriteFrames frames = sprite.SpriteFrames ?? new SpriteFrames();
         sprite.SpriteFrames = frames;
         LoadPingPongAnimation(frames, IdleAnimationName, GetterThreeIdleFrameDirectory, GetterThreeIdleMaxFrames, IdleFramesPerSecond, loop: true);
@@ -214,6 +217,7 @@ internal static class NShinGetterSpriteSequence
 
     public static void EnsureShinDragonIdleLoaded(AnimatedSprite2D sprite)
     {
+        NShinGetterSpine.Attach(sprite);
         SpriteFrames frames = sprite.SpriteFrames ?? new SpriteFrames();
         sprite.SpriteFrames = frames;
         LoadPingPongAnimation(frames, IdleAnimationName, ShinDragonIdleFrameDirectory, ShinDragonIdleMaxFrames, IdleFramesPerSecond, loop: true);

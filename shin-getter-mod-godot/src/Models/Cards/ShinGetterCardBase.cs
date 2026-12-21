@@ -58,6 +58,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["辐射"] = _ => HoverTipFactory.FromPower<SGP_Radiation>(),
             ["衰退"] = _ => HoverTipFactory.FromPower<SGP_Wane>(),
             ["热血"] = _ => HoverTipFactory.FromPower<SGP_HotBlood>(),
+            ["不屈"] = _ => HoverTipFactory.FromPower<SGP_Indomitable>(),
             ["延时伤害"] = _ => HoverTipFactory.FromPower<SGP_DelayDamage>(),
             ["封印"] = _ => HoverTipFactory.FromPower<SGP_Seal>(),
             ["分身"] = _ => HoverTipFactory.FromPower<SGP_Shade>(),
@@ -66,7 +67,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["二号机"] = _ => HoverTipFactory.FromPower<SGP_ShinGetterTwo>(),
             ["三号机"] = _ => HoverTipFactory.FromPower<SGP_ShinGetterThree>(),
             ["真化形态"] = _ => HoverTipFactory.FromPower<SGP_ShinForm>(),
-            ["气势"] = card => HoverTipFactory.FromCard<SGC_Ki>(card is SGC_Spirit && card.IsUpgraded),
+            ["气势"] = card => HoverTipFactory.FromCard<SGC_Ki>(card is (SGC_Spirit or SGC_SuperKi) && card.IsUpgraded),
             ["放射能"] = _ => HoverTipFactory.FromCard<SGC_Radiated>(),
             ["变形"] = _ => CustomTip("SHIN_GETTER_TRANSFORM"),
             ["精神"] = _ => CustomTip("SHIN_GETTER_SPIRIT_COMMAND"),
@@ -81,10 +82,10 @@ public abstract class ShinGetterCardBase : CardModel
         {
             ["SGC_Acceleration"] = new[] { "精神" },
             ["SGC_Annihilation"] = new[] { "放射能", "衰退" },
-            ["SGC_AntiEvolution"] = new[] { "封印" },
+            ["SGC_AntiEvolution"] = new[] { "进化", "封印" },
             ["SGC_Avalanche"] = new[] { "格挡", "覆甲", "三号机" },
             ["SGC_AwakenedSoul"] = new[] { "精神" },
-            ["SGC_BackupPlan"] = new[] { "二号机", "能量" },
+            ["SGC_BackupPlan"] = new[] { "格挡", "一号机", "气力", "二号机", "能量", "三号机", "不屈", "延时伤害" },
             ["SGC_BlackArmor"] = new[] { "格挡", "一号机", "易伤", "虚弱", "脆弱" },
             ["SGC_BoldPlan"] = new[] { "辐射", "气力", "二号机" },
             ["SGC_ChainReaction"] = new[] { "活力", "再生", "覆甲" },
@@ -125,10 +126,10 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_IronWall"] = new[] { "精神", "三号机", "覆甲" },
             ["SGC_Jammer"] = new[] { "分身", "变形", "二号机" },
             ["SGC_Ki"] = new[] { "气力", "活力", "精神指令卡" },
-            ["SGC_LigerAssault"] = new[] { "二号机", "分身", "缓冲" },
+            ["SGC_LigerAssault"] = new[] { "气力", "二号机", "分身", "缓冲" },
             ["SGC_Meltdown"] = new[] { "放射能" },
             ["SGC_Overload"] = new[] { "能量" },
-            ["SGC_PoseidonThunder"] = new[] { "易伤", "虚弱", "脆弱" },
+            ["SGC_PoseidonThunder"] = new[] { "易伤", "虚弱", "脆弱", "三号机" },
             ["SGC_Radiated"] = new[] { "进化", "辐射" },
             ["SGC_SaotomeBlueprint"] = new[] { "进化" },
             ["SGC_SeizeFuture"] = new[] { "格挡" },
@@ -140,7 +141,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_StarSlash"] = new[] { "叠加", "一号机", "热血" },
             ["SGC_SteelSpirit"] = new[] { "精神指令卡" },
             ["SGC_StonerSunshine"] = new[] { "衰退", "活力" },
-            ["SGC_SuperKi"] = new[] { "活力", "气势" },
+            ["SGC_SuperKi"] = new[] { "气力", "气势" },
             ["SGC_TacticalRetreat"] = new[] { "格挡", "变形", "二号机", "分身" },
             ["SGC_TomahawkFury"] = new[] { "活力", "一号机" },
             ["SGC_TornadoDrill"] = new[] { "二号机", "格挡" },
@@ -159,6 +160,7 @@ public abstract class ShinGetterCardBase : CardModel
     private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> ContextualHoverTipExclusions =
         new Dictionary<string, IReadOnlySet<string>>
         {
+            ["SGC_BackupPlan"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
             ["SGC_Insight"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
             ["SGC_Desperation"] = new HashSet<string>(new[] { "一号机", "二号机", "三号机" }, StringComparer.Ordinal),
         };
@@ -264,6 +266,7 @@ public abstract class ShinGetterCardBase : CardModel
             "SGC_GetterFlash",
             "SGC_GetterRush",
             "SGC_GetterWill",
+            "SGC_PoseidonThunder",
             "SGC_SaintDragonRoar",
             "SGC_ShiningSpark",
             "SGC_StarSlash",
@@ -430,6 +433,23 @@ public abstract class ShinGetterCardBase : CardModel
             PlayCardVoiceAndAnimation();
 
         string? animationTrigger = GetActionAnimationTrigger();
+        // Only the synchronized player state selects these lead-ins. Rendering
+        // success, socket visibility and Spine event callbacks never gate a hit.
+        if (Owner.Creature.GetPower<SGP_ShinForm>() == null)
+        {
+            float lead = cardTypeName switch
+            {
+                "SGC_Avalanche" when HasForm(Owner, ShinGetterForm.Getter3) => 1.27f,
+                "SGC_HurricaneStrike" when HasForm(Owner, ShinGetterForm.Getter2) => 0.68f,
+                "SGC_TripleCyclone" when HasForm(Owner, ShinGetterForm.Getter2) => 0.9f,
+                _ => 0f
+            };
+            if (lead > 0f)
+            {
+                await Cmd.CustomScaledWait(lead, lead);
+                return;
+            }
+        }
         if (IsShinDragonSpecialAnimationTrigger(animationTrigger))
         {
             if (!ShinDragonSpecialTimingHandledByCard.Contains(cardTypeName))
@@ -474,7 +494,7 @@ public abstract class ShinGetterCardBase : CardModel
             if (ActionAnimationSpeedScale != 1f)
                 NShinGetterStaticVisuals.QueueNextActionSpeed(creature, ActionAnimationSpeedScale);
 
-            NShinGetterStaticVisuals.TryPlayCreatureActionAnimation(creature, animationTrigger);
+            NShinGetterStaticVisuals.TryPlayCardAction(creature, animationTrigger, GetType().Name);
         }
     }
 

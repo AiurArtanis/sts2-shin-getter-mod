@@ -39,7 +39,7 @@ public sealed class SGC_Grapple : ShinGetterCardBase
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
-        await ShinGetterCombatVfx.PlayGrappleVines(cardPlay.Target);
+        await ShinGetterCombatVfx.PlayGrappleVines(Owner.Creature, cardPlay.Target);
         await PowerCmd.Apply<WeakPower>(choiceContext, cardPlay.Target, DynamicVars["WeakPower"].BaseValue, base.Owner.Creature, this);
         await PowerCmd.Apply<SGP_Grapple>(choiceContext, cardPlay.Target, DynamicVars["SGP_Grapple"].BaseValue, base.Owner.Creature, this);
 

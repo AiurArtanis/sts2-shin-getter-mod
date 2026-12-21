@@ -15,7 +15,8 @@ internal static class NShinGetterSpriteAnimationStateMachine
     public static bool TryPlay(
         AnimatedSprite2D sprite,
         string trigger,
-        Action<AnimatedSprite2D, string> ensureLoaded)
+        Action<AnimatedSprite2D, string> ensureLoaded,
+        string? cardName = null)
     {
         string? animationName = trigger switch
         {
@@ -41,13 +42,20 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return false;
 
         State state = States.GetOrCreateValue(sprite);
-        if (ShouldKeepActiveSpecialAnimation(sprite, state, trigger))
+        if ((cardName == null && state.CardClip && sprite.IsPlaying()
+                && sprite.Animation == state.ActiveOneShotAnimation
+                && trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit")
+            || ShouldKeepActiveSpecialAnimation(sprite, state, trigger, newCard: cardName != null))
         {
             state.NextActionSpeedScale = 1f;
             return true;
         }
 
-        ensureLoaded(sprite, animationName);
+        NShinGetterSpine.Begin(sprite);
+        string? clip = NShinGetterSpine.Select(sprite, cardName);
+        state.CardClip = clip != null;
+        animationName = clip ?? animationName;
+        if (clip is null or "cast" or "cyclone") ensureLoaded(sprite, animationName);
         EnsureSignalConnected(sprite, state);
 
         SpriteFrames? frames = sprite.SpriteFrames;
@@ -73,14 +81,32 @@ internal static class NShinGetterSpriteAnimationStateMachine
         }
 
         state.ActiveOneShotAnimation = animationName;
-        sprite.SpeedScale = state.NextActionSpeedScale;
+        sprite.SpeedScale = clip switch
+        {
+            "getter_beam" => NShinGetterSpine.BeamRate,
+            "daisetsuzan" => 1.91f / (1.27f + 0.32f),
+            "plasma_drill_hurricane" when cardName == "SGC_TornadoDrill" => 1.8f / 1.02f,
+            "plasma_drill_hurricane" when cardName == "SGC_HurricaneStrike" => 1.8f / 0.94f,
+            "plasma_drill_hurricane" => 1.8f / 0.9f,
+            "claw_slash" => 0.6f / (cardName == "SGC_Avalanche" ? 0.32f : 0.5f),
+            "missile_storm" => 1.4833f / 0.75f,
+            "grapple" => 0.8f / 0.45f,
+            "drill_missile" => sprite.Name == "ShinDragon" ? 0.76f / 0.5f : 1.1167f / 0.5f,
+            "shoulder_missile" => 1.0833f / 0.5f,
+            _ => state.NextActionSpeedScale
+        };
         state.NextActionSpeedScale = 1f;
         sprite.Play(animationName);
+        if (cardName != null) sprite.SetFrameAndProgress(0, 0f);
         return true;
     }
 
-    internal static bool IsKeepingAttack(AnimatedSprite2D sprite) =>
-        ShouldKeepActiveSpecialAnimation(sprite, States.GetOrCreateValue(sprite), "Attack");
+    internal static bool IsKeepingAttack(AnimatedSprite2D sprite)
+    {
+        State state = States.GetOrCreateValue(sprite);
+        return state.CardClip && sprite.IsPlaying() && sprite.Animation == state.ActiveOneShotAnimation
+            || ShouldKeepActiveSpecialAnimation(sprite, state, "Attack");
+    }
 
     internal static bool TryStartFreshAttack(AnimatedSprite2D sprite,
         Action<AnimatedSprite2D, string> ensureLoaded)
@@ -140,12 +166,19 @@ internal static class NShinGetterSpriteAnimationStateMachine
     private static bool ShouldKeepActiveSpecialAnimation(
         AnimatedSprite2D sprite,
         State state,
-        string trigger) =>
-        (sprite.IsPlaying() || NShinGetterShiningSparkSequence.IsControlling(sprite)
-            || NShinGetterStarSlashSequence.IsControlling(sprite))
-        && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
-            || NShinGetterStarSlashSequence.IsControlling(sprite) && trigger is "Block" or "Idle")
-        && IsSpecialAnimation(state.ActiveOneShotAnimation);
+        string trigger,
+        bool newCard = false)
+    {
+        bool star = NShinGetterStarSlashSequence.IsControlling(sprite);
+        bool manual = star || NShinGetterShiningSparkSequence.IsControlling(sprite);
+        // The next card owns a fresh track. Only an explicitly controlled
+        // sequence can outlive this boundary, not an earlier Dragon attack.
+        if (newCard && !manual) return false;
+        return (sprite.IsPlaying() || manual)
+            && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
+                || star && trigger is "Block" or "Idle")
+            && IsSpecialAnimation(state.ActiveOneShotAnimation);
+    }
 
     private static bool IsSpecialAnimation(string animationName) =>
         animationName is NShinGetterSpriteSequence.CycloneAnimationName
@@ -156,6 +189,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
 
     private static void PlayIdle(AnimatedSprite2D sprite, State state)
     {
+        state.CardClip = false;
         state.ActiveOneShotAnimation = string.Empty;
         if (sprite.SpriteFrames?.HasAnimation(NShinGetterSpriteSequence.IdleAnimationName) == true)
         {
@@ -168,6 +202,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
     private sealed class State
     {
         public bool SignalConnected;
+        public bool CardClip;
         public string ActiveOneShotAnimation = string.Empty;
         public float NextActionSpeedScale = 1f;
     }

@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
+using ShinGetterMod.Nodes.Combat;
 
 namespace ShinGetterMod.Nodes.Vfx;
 
@@ -30,18 +31,22 @@ internal static class ShinGetterBeamVfx
         if (livingTargets.Count == 0)
             return;
 
+        var room = NCombatRoom.Instance;
         NHyperbeamVfx? beam = CreateBeam(owner, livingTargets.Last());
         if (beam != null)
         {
             ApplyBeamSkin(beam, style);
             NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(beam);
+            FollowSocket(owner, livingTargets.Last(), beam, false);
             if (style == ShinGetterBeamStyle.FinalGetterBeam)
                 AddCenterGetterBeam(owner, livingTargets.Last());
             await Cmd.Wait(NHyperbeamVfx.hyperbeamAnticipationDuration);
         }
 
+        if (room == null || !ShinGetterCombatVfx.IsCurrentRoom(room)) return;
         foreach (Creature target in livingTargets)
         {
+            if (!target.IsAlive || !GodotObject.IsInstanceValid(room.GetCreatureNode(target))) continue;
             NHyperbeamImpactVfx? impact = NHyperbeamImpactVfx.Create(owner, target);
             if (impact == null)
                 continue;
@@ -187,7 +192,15 @@ internal static class ShinGetterBeamVfx
 
         center.GetNodeOrNull<Node2D>("laser")?.Hide();
         vfxContainer.AddChildSafely(center);
+        FollowSocket(owner, target, center, true);
         _ = TaskHelper.RunSafely(PlayCenterGetterBeamSequence(center));
+    }
+
+    private static void FollowSocket(Creature owner, Creature target, Node2D beam, bool center)
+    {
+        var room = NCombatRoom.Instance;
+        if (room?.GetCreatureNode(target) is { } enemy)
+            NShinGetterSpine.TrackBeam(room.GetCreatureNode(owner), beam, enemy.VfxSpawnPosition, center);
     }
 
     private static NHyperbeamVfx? CreateBeam(Creature owner, Creature target)

@@ -27,7 +27,7 @@ public sealed class SGP_Wane : PowerModel
 
     public override decimal ModifyDamageAdditive(Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)
     {
-        if (target == base.Owner)
+        if (target == base.Owner && !props.HasFlag(SGP_FightingSpirit.CounterDamage))
             return base.Amount;
         return 0m;
     }
@@ -40,7 +40,7 @@ public sealed class SGP_Wane : PowerModel
         Creature target,
         CardModel? cardSource)
     {
-        if (target == Owner && result.UnblockedDamage > 0)
+        if (target == Owner && result.UnblockedDamage > 0 && !props.HasFlag(SGP_FightingSpirit.CounterDamage))
         {
             Flash();
             int growthAmount = Owner.GetPower<SGP_FinalGetterBeam>()?.Amount ?? 1;

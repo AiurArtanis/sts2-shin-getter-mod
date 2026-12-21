@@ -227,8 +227,16 @@ internal partial class NShinGetterShiningSparkSequence : Node2D
                 _stageCompletion?.TrySetResult(true);
             }
         }
-        UpdateTailHistory((float)delta);
-        UpdateEnergyShell();
+        if (NShinGetterSpine.IsRendering(_sprite))
+        {
+            foreach (var tail in _tails) tail.Visible = false;
+            if (_energy != null) _energy.Visible = false;
+        }
+        else
+        {
+            UpdateTailHistory((float)delta);
+            UpdateEnergyShell();
+        }
         QueueRedraw();
     }
 
@@ -279,8 +287,19 @@ internal partial class NShinGetterShiningSparkSequence : Node2D
         return result.Expand(transform * new Vector2(rect.Position.X, rect.End.Y));
     }
 
-    private void SetFrame(int first, int last, float progress) =>
+    private void SetFrame(int first, int last, float progress)
+    {
         _sprite.Frame = first + Math.Min(last - first, (int)Math.Floor((last - first + 1) * progress));
+        float time = first switch
+        {
+            0 => 0.4f * progress,
+            ChargeStart => Mathf.Lerp(0.4f, 1.9f, progress),
+            RushStart => Mathf.Lerp(1.9f, 2.18f, progress),
+            ImpactStart => Mathf.Lerp(2.18f, 2.26f, progress),
+            _ => Mathf.Lerp(2.26f, 2.61f, progress)
+        };
+        NShinGetterSpine.Seek(_sprite, time);
+    }
 
     private void UpdateTailHistory(float delta)
     {
@@ -348,7 +367,7 @@ internal partial class NShinGetterShiningSparkSequence : Node2D
     internal static bool IsActuallyVisible(AnimatedSprite2D sprite)
     {
         if (!sprite.IsVisibleInTree()) return false;
-        float alpha = sprite.SelfModulate.A;
+        float alpha = NShinGetterSpine.IsRendering(sprite) ? 1f : sprite.SelfModulate.A;
         for (Node? node = sprite; node != null; node = node.GetParent())
         {
             if (node is CanvasItem item) alpha *= item.Modulate.A;

@@ -560,8 +560,10 @@ def check_runtime_wiring() -> None:
                 f"state machine is missing {trigger}")
 
     suppression_path = state_machine.split(
-        "if (ShouldKeepActiveSpecialAnimation(sprite, state, trigger))", 1
-    )[1].split("ensureLoaded(sprite, animationName);", 1)[0]
+        "ShouldKeepActiveSpecialAnimation(sprite, state, trigger, newCard: cardName != null)", 1
+    )[1].split("NShinGetterSpine.Begin(sprite);", 1)[0]
+    require("if (newCard && !manual) return false;" in state_machine,
+            "an old Dragon special must not swallow the next card")
     require("state.NextActionSpeedScale = 1f;" in suppression_path,
             "suppressed follow-up triggers must consume their queued speed multiplier")
     protection_contract = state_machine.split(
