@@ -334,7 +334,7 @@ internal static class ShinGetterVoiceService
         SGC_GetterFlash or SGC_DiveStrike => Lines[ShinGetterVoiceCue.BattleWing],
         SGC_BlackArmor or SGC_DarkCape => Lines[ShinGetterVoiceCue.GetterSquad],
         SGC_Spirit or SGC_SuperKi or SGC_AwakenedSoul => Lines[ShinGetterVoiceCue.Roar],
-        SGC_Desperation => Lines[ShinGetterVoiceCue.StayToTheEnd],
+        SGC_Desperation => ResolveDesperationVoice(card.Owner),
         SGC_StarSlash => Lines[ShinGetterVoiceCue.StarSlash],
         SGC_StonerSunshine => Lines[ShinGetterVoiceCue.StonerSunshine],
         SGC_GetterWill or SGC_GetterRayOverflow => Lines[ShinGetterVoiceCue.GetterRaySurge],
@@ -660,6 +660,24 @@ internal static class ShinGetterVoiceService
         state.HasHandledLowHp50 = true;
         TryPlayOneTime(player, Lines[GetLowHpVoiceCue(player, false)]);
         return true;
+    }
+
+    private static VoiceLine ResolveDesperationVoice(Player player)
+    {
+        // Shin Form counts as all three forms. Ryoma keeps the original line.
+        VoiceLine original = Lines[ShinGetterVoiceCue.StayToTheEnd];
+        if (ShinGetterCardBase.IsInForm(player, ShinGetterForm.Getter1))
+            return original;
+
+        // Desperation sets HP to one. Borrow only the pilot's critical-HP
+        // recording and subtitle, keeping the card's timing and history bit.
+        VoiceLine pilot = Lines[GetLowHpVoiceCue(player, isBelowTwentyFivePercent: true)];
+        return original with
+        {
+            AudioFile = pilot.AudioFile,
+            LocalizationKey = pilot.LocalizationKey,
+            RequiredForm = pilot.RequiredForm,
+        };
     }
 
     private static ShinGetterVoiceCue GetLowHpVoiceCue(Player player, bool isBelowTwentyFivePercent)
