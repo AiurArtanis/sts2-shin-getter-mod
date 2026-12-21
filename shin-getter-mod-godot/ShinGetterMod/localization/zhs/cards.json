@@ -135,7 +135,7 @@
   "S_G_C_ENABLE.title": "再动",
   "S_G_C_ENABLE.description": "[gold]变形[/gold]至[red]一号机[/red]，结束当前回合，获得{SGP_Enable:diff()}个额外回合。",
   "S_G_C_ANTI_EVOLUTION.title": "不进化体",
-  "S_G_C_ANTI_EVOLUTION.description": "给予敌我全体{SGP_Seal:diff()}回合[gold]封印[/gold]。",
+  "S_G_C_ANTI_EVOLUTION.description": "获得{SGP_Evolution:diff()}层[getter_ray]进化[/getter_ray]。\n[gold]封印[/gold]敌我全体{SGP_Seal:diff()}回合。",
   "S_G_C_DESPERATION.title": "绝境",
   "S_G_C_DESPERATION.description": "获得{SGP_Evolution:diff()}层[getter_ray]进化[/getter_ray]、{SGP_Ki:diff()}点[gold]气力[/gold]。生命降至1，战斗结束后回复失去的生命。\n[red]一号机[/red]：获得{StrengthPower:diff()}点[gold]力量[/gold]。\n[white]二号机[/white]：获得{Energy:energyIcons()}、抽{Cards:diff()}张牌。\n[yellow]三号机[/yellow]：获得{BufferPower:diff()}层[gold]缓冲[/gold]、{ArtifactPower:diff()}层[gold]人工制品[/gold]。",
   "S_G_C_STONER_SUNSHINE.title": "烈阳闪光弹",

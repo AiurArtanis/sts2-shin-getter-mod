@@ -111,6 +111,7 @@ public sealed class ShinGetterCardPool : CardPoolModel
 		IEnumerable<CardModel> cards)
 	{
 		return cards.Where(card => card is not SGC_InsectVirus
+			and not SGC_AntiEvolution
 			and not SGC_GetterLanding
 			and not SGC_StonerSunshine
 			and not SGC_Radiated

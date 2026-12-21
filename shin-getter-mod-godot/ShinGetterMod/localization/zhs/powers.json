@@ -24,7 +24,7 @@
   "S_G_P_WANE.title": "衰退",
 	"S_G_P_WANE.description": "受到等同于层数的额外伤害；每次受到未被格挡的伤害通常增加1层，回合开始时层数减半。",
   "S_G_P_SEAL.title": "封印",
-  "S_G_P_SEAL.description": "本回合不会增减状态层数。",
+  "S_G_P_SEAL.description": "封印期间，已有状态的层数不会增减。",
   "S_G_P_SHADE.title": "分身",
   "S_G_P_SHADE.description": "本回合受到的多段攻击仅有1次造成伤害，受到的非多段攻击伤害减半。",
   "S_G_P_OPEN_GET.title": "战机分离",

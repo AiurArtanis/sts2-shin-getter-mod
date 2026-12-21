@@ -135,7 +135,7 @@
   "S_G_C_ENABLE.title": "Enable",
   "S_G_C_ENABLE.description": "[gold]Transform[/gold] into [red]Shin Getter 1[/red]. End your turn. Gain {SGP_Enable:diff()} extra turn(s).",
   "S_G_C_ANTI_EVOLUTION.title": "Anti-Evolution Body",
-  "S_G_C_ANTI_EVOLUTION.description": "Apply {SGP_Seal:diff()} turn(s) of [gold]Seal[/gold] to ALL characters.",
+  "S_G_C_ANTI_EVOLUTION.description": "Gain {SGP_Evolution:diff()} [getter_ray]Evolution[/getter_ray].\n[gold]Seal[/gold] ALL creatures for {SGP_Seal:diff()} {IfUpgraded:show:turns|turn}.",
   "S_G_C_DESPERATION.title": "Desperation",
   "S_G_C_DESPERATION.description": "Gain {SGP_Evolution:diff()} [getter_ray]Evolution[/getter_ray] and {SGP_Ki:diff()} [gold]Ki[/gold]. Reduce HP to 1. At the end of combat, heal the HP lost.\n[red]Shin Getter 1[/red]: Gain {StrengthPower:diff()} [gold]Strength[/gold].\n[white]Shin Getter 2[/white]: Gain {Energy:energyIcons()} and draw {Cards:diff()} card(s).\n[yellow]Shin Getter 3[/yellow]: Gain {BufferPower:diff()} [gold]Buffer[/gold] and {ArtifactPower:diff()} [gold]Artifact[/gold].",
   "S_G_C_STONER_SUNSHINE.title": "Stoner Sunshine",

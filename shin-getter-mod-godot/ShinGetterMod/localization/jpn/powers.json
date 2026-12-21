@@ -24,7 +24,7 @@
   "S_G_P_WANE.title": "衰退",
   "S_G_P_WANE.description": "スタック数に等しい追加ダメージを受ける。ブロックされていないダメージを受けるたび通常1増え、ターン開始時に半減する。",
   "S_G_P_SEAL.title": "封印",
-  "S_G_P_SEAL.description": "このターン、状態のスタック数は増減しない。",
+  "S_G_P_SEAL.description": "封印中は、付与済みの状態のスタック数が増減しない。",
   "S_G_P_SHADE.title": "分身",
   "S_G_P_SHADE.description": "このターン、多段攻撃からは1回だけダメージを受ける。多段攻撃ではないダメージは半減する。",
   "S_G_P_OPEN_GET.title": "戦闘機分離",
