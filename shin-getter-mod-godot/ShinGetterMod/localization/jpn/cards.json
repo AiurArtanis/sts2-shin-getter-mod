@@ -106,7 +106,7 @@
   "S_G_C_SHINING_SPARK.title": "シャインスパーク",
   "S_G_C_SHINING_SPARK.description": "[gold]弱体[/gold]を1、[gold]脆弱[/gold]を1得て、{Damage:diff()}ダメージを与える。[gold]気力[/gold]1につき、ランダムな敵に{KiDamage:diff()}ダメージを与える。\n[getter_ray]真ゲッタードラゴン[/getter_ray]：先に[gold]気力[/gold]を3得る。",
   "S_G_C_LIGER_ASSAULT.title": "ライガーアサルト",
-  "S_G_C_LIGER_ASSAULT.description": "ランダムな敵に{Damage:diff()}ダメージをX{IfUpgraded:show:+1}回与える。[gold]致命[/gold]のたびに[gold]気力[/gold]を{SGP_Ki:diff()}得る。\n[white]真ゲッター2[/white]：[gold]分身[/gold]と{BufferPower:diff()}[gold]バッファー[/gold]を得る。",
+  "S_G_C_LIGER_ASSAULT.description": "ランダムな敵に{Damage:diff()}ダメージをX{IfUpgraded:show:+1}回与える。この攻撃で敵を1体倒すたびに[gold]気力[/gold]を{SGP_Ki:diff()}得る。\n[white]真ゲッター2[/white]：[gold]分身[/gold]と{BufferPower:diff()}[gold]バッファー[/gold]を得る。",
   "S_G_C_AVALANCHE.title": "大雪山おろし",
   "S_G_C_AVALANCHE.description": "{CalculatedDamage:diff()}ダメージを与え、すべての[gold]ブロック[/gold]を廃棄する。1ブロックにつき追加で1ダメージを与える。\n[yellow]真ゲッター3[/yellow]：[gold]プレート[/gold]1につき追加で1ダメージを与える。",
   "S_G_C_POSEIDON_THUNDER.title": "ポセイドンサンダー",

@@ -14,7 +14,7 @@ namespace ShinGetterMod.Models.Cards;
 /// <summary>
 /// 战斧乱舞 | 攻击 | 罕见 | 2费 | 一号/输出终端
 /// 获得 3 活力，对所有敌人造成 3 伤害 2 次
-/// 一号机加成：斩杀时获得 3 活力
+/// 一号机加成：若击杀了至少一名敌人，获得 3 活力
 /// </summary>
 public sealed class SGC_TomahawkFury : ShinGetterCardBase
 {
