@@ -430,6 +430,23 @@ public abstract class ShinGetterCardBase : CardModel
             PlayCardVoiceAndAnimation();
 
         string? animationTrigger = GetActionAnimationTrigger();
+        // Only the synchronized player state selects these lead-ins. Rendering
+        // success, socket visibility and Spine event callbacks never gate a hit.
+        if (Owner.Creature.GetPower<SGP_ShinForm>() == null)
+        {
+            float lead = cardTypeName switch
+            {
+                "SGC_Avalanche" when HasForm(Owner, ShinGetterForm.Getter3) => 1.27f,
+                "SGC_HurricaneStrike" when HasForm(Owner, ShinGetterForm.Getter2) => 0.68f,
+                "SGC_TripleCyclone" when HasForm(Owner, ShinGetterForm.Getter2) => 0.9f,
+                _ => 0f
+            };
+            if (lead > 0f)
+            {
+                await Cmd.CustomScaledWait(lead, lead);
+                return;
+            }
+        }
         if (IsShinDragonSpecialAnimationTrigger(animationTrigger))
         {
             if (!ShinDragonSpecialTimingHandledByCard.Contains(cardTypeName))
@@ -474,7 +491,7 @@ public abstract class ShinGetterCardBase : CardModel
             if (ActionAnimationSpeedScale != 1f)
                 NShinGetterStaticVisuals.QueueNextActionSpeed(creature, ActionAnimationSpeedScale);
 
-            NShinGetterStaticVisuals.TryPlayCreatureActionAnimation(creature, animationTrigger);
+            NShinGetterStaticVisuals.TryPlayCardAction(creature, animationTrigger, GetType().Name);
         }
     }
 
