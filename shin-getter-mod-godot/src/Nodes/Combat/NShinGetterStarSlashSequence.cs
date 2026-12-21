@@ -172,12 +172,21 @@ internal partial class NShinGetterStarSlashSequence : Node2D
         _poseTime = time;
         int frame = Math.Abs(time - _data.HoldTime) < 0.00001f ? _data.HoldFrame : _data.FrameAt(time);
         _sprite.SetFrameAndProgress(frame, 0f);
+        bool dragon = _sprite.Name == "ShinDragon";
+        float hold = dragon ? 1.05f : 0.9f;
+        float hit = dragon ? 1.2833f : 1.2333f;
+        float end = dragon ? 2.25f : 2.2f;
+        float seconds = time <= _data.HoldTime ? time * hold / _data.HoldTime
+            : time <= _data.ImpactTime ? Mathf.Remap(time, _data.HoldTime, _data.ImpactTime, hold, hit)
+            : Mathf.Remap(time, _data.ImpactTime, _data.TotalTime, hit, end);
+        NShinGetterSpine.Seek(_sprite, seconds);
         QueueRedraw();
     }
 
     public override void _Draw()
     {
-        if (_closed || !OwnsSprite()) return;
+        // The Spine combat cut already contains the axe and its foreground occlusion.
+        if (_closed || !OwnsSprite() || NShinGetterSpine.IsRendering(_sprite)) return;
         var frame = _data.Frames[_sprite.Frame];
         EnsureMeshTransform();
         UpdateWeapon(frame);

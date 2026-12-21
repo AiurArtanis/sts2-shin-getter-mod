@@ -1,0 +1,140 @@
+"""Source and localization contracts only; no game or build is started."""
+import json
+import math
+import re
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def source(path):
+    return (ROOT / "src" / (path + ".cs")).read_text(encoding="utf-8-sig")
+
+
+def localized(lang, table):
+    path = ROOT / "ShinGetterMod" / "localization" / lang / (table + ".json")
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def check_fatal_examples():
+    # Static test vectors: (eligible before this hit, actual receiver, WasTargetKilled).
+    # The game still has to supply these snapshots/results in native combat.
+    cases = [
+        ("Surprise", [({"merc"}, "merc", True), ({"sneaky", "fat"}, "fat", False),
+                      ({"sneaky", "fat"}, "fat", True)], 4),
+        ("Reattach", [(set(), "segment1", True), ({"segment2"}, "segment2", True)], 2),
+        ("Minion", [({"leader"}, "minion", True)], 0),
+        ("Two kills, third alive", [({"a", "b", "c"}, "a", True), ({"b", "c"}, "b", True)], 4),
+        ("Lost eligibility", [({"a"}, "a", False), (set(), "a", True)], 0),
+    ]
+    for name, hits, expected in cases:
+        assert sum(2 for eligible, receiver, killed in hits if killed and receiver in eligible) == expected, name
+
+
+def check_cards():
+    check_fatal_examples()
+    thunder = source("Models/Cards/SGC_PoseidonThunder")
+    assert "new DamageVar(7m," in thunder and "Damage.Upgrade" not in thunder
+    assert thunder.count(".UpgradeValueBy(2m)") == 3
+    assert "HasForm(Owner, ShinGetterForm.Getter3)" in thunder
+    assert "Sum(result => result.TotalDamage)" in thunder
+    assert "GainBlock(Owner.Creature, damage, ValueProp.Unpowered" in thunder
+    liger = source("Models/Cards/SGC_LigerAssault")
+    assert "new DamageVar(10m," in liger and "new PowerVar<SGP_Ki>(2m)" in liger
+    assert "TargetType.RandomEnemy" in liger and "cardPlay.Target" not in liger
+    assert "ResolveEnergyXValue() + (IsUpgraded ? 1 : 0)" in liger
+    assert liger.index("Apply<BufferPower>") < liger.index("if (x <= 0)") < liger.index("TargetingRandomOpponents")
+    assert liger.count("DamageCmd.Attack(") == liger.count(".Execute(choiceContext)") == 1
+    before_hit = liger.split(".BeforeDamage(() =>", 1)[1].split("return Task.CompletedTask;", 1)[0]
+    assert "eligibleByHit.Add(CombatState.GetOpponentsOf(Owner.Creature)" in before_hit
+    assert "enemy.IsAlive && enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal())" in before_hit
+    assert "attack.Results.Zip(eligibleByHit)" in liger and "SelectMany" not in liger
+    assert "result.WasTargetKilled && eligible.Remove(result.Receiver)" in liger
+    assert 'kills * DynamicVars["SGP_Ki"].BaseValue' in liger
+    wane = source("Models/Powers/SGP_Wane")
+    assert wane.count("!props.HasFlag(SGP_FightingSpirit.CounterDamage)") == 2
+    assert "result.UnblockedDamage > 0" in wane and "Amount / 2" in wane
+    power = source("Models/Powers/SGP_SuperKi")
+    assert "PowerInstanceType.Instanced" in power
+    assert "cardSource is SGC_SuperKi { IsUpgraded: true }" in power
+    assert power.index("AfterEnergyReset") < power.index("CreateCard<SGC_Ki>") < power.index("if (_upgraded)")
+    assert power.index("if (_upgraded)") < power.index("CardCmd.Upgrade(card)") < power.index("AddGeneratedCardToCombat")
+    assert "SGC_Spirit or SGC_SuperKi" in source("Models/Cards/ShinGetterCardBase")
+    for lang in ("zhs", "eng", "jpn"):
+        cards, powers = localized(lang, "cards"), localized(lang, "powers")
+        for token in ("Damage", "SGP_Ki", "BufferPower", "IfUpgraded:show:+1"):
+            assert "{" + token in cards["S_G_C_LIGER_ASSAULT.description"]
+        assert "\n[white]" in cards["S_G_C_POSEIDON_THUNDER.description"]
+        assert "{IfUpgraded:show:+}" in cards["S_G_C_SUPER_KI.description"]
+        assert "+" in powers["S_G_P_SUPER_KI.upgradedDescription"]
+
+
+def check_blitz():
+    patch = source("Patches/ShinGetterBlitzRewardsPatch")
+    assert "player.Character is ShinGetter && player.RunState.GameMode == GameMode.Blitz" in patch
+    assert patch.count("!IsEligible(player)") == 2 and "if (IsEligible(player)" in patch
+    for guard in ("room is not TreasureRoom", "run.CurrentActIndex < 1", "rng.NextInt(2) != 0",
+                  "stats.PlayerId == player.NetId", "choice.wasPicked", "stats.RelicsRemoved",
+                  "TreasureRoomRelicSynchronizer.CurrentRelics", "DistinctBy(relic => relic.Id)",
+                  "candidates.Count == 0", "RelicCmd.Replace(furnace", "GetPlayerSlotIndex(player)",
+                  "player.RunState.TotalFloor", 'ForRoom(player, "merchant").NextInt(options.Count)'):
+        assert guard in patch, guard
+    assert "PlayerRng.Shops" not in patch and "RelicRarity.Event" not in patch
+    entry = source("Nodes/Screens/Shops/ShinGetterBlitzEntry")
+    first, second, third = re.split(r"case [012]:", entry.split("private static LocString Mandala")[0])[1:]
+    invasions = source("Events/ShinGetterEventInvasionService.Issue89") + source("Events/ShinGetterEventInvasionService.Issue238")
+    awards = set(re.findall(r"Add(?:Fourth|Event)Card<(SGC_\w+)>\(owner\)", invasions))
+    # Evolution Resonance is also awarded by an event, but is an ordinary Uncommon.
+    direct = {name for name in awards if re.search(
+        r"CardRarity\.Event|: ShinGetterEventCardBase", source("Models/Cards/" + name))}
+    offers = re.findall(r"yield return Card<(SGC_\w+)>", first)
+    assert len(offers) == 8 and set(offers) == direct, (offers, direct)
+    assert "SGC_InsectVirus" not in entry and "SGC_BrokenDrill" not in entry
+    assert second.count("yield return") == 6
+    for name in ("SGC_AntiEvolution", "SGC_BackupPlan"):
+        assert name not in first and name not in third
+        assert second.count(f"yield return Card<{name}>(player)") == 1
+    assert all(x in second for x in ("SGC_SaintDragonRoar", "SGE_Devolution", "SGE_Adaptation", "GetterUpgrades"))
+    assert "SGC_ShinForm" not in second and "SGR_EmperorsFragment" not in second
+    assert third.count("yield return") == 2 and "SGC_ShinForm" in third and "SGR_EmperorsFragment" in third
+    assert "cancelable: true" in entry and "return applied;" in source("Models/Events/SGE_GetterMandala")
+    assert "RelicCmd.Replace(furnace, SGR_EmperorsFragment.CreateFrom(furnace))" in entry
+    permit = source("Models/Relics/SGR_GoodCitizenCard")
+    assert "IsAllowedInternal" not in permit and "entry is BlitzMerchantEntry" in permit
+    assert permit.count("inventory.BlitzChoicesRemaining++") == 1
+    assert permit.index("AfterItemPurchased") < permit.index("inventory.BlitzEntries.Contains(blitz)") < permit.index("FreePurchaseActIndices.Add(")
+    visuals = source("Patches/ShinGetterBlitzShopVisualPatch")
+    assert "NMerchantInventory.Initialize" in visuals and "Instantiate<NBlitzMerchantSlot>" in visuals
+    assert "NBlitzMerchantButton.Setup" in visuals and "Array.Resize(ref ___TokenSlots, 7)" in visuals
+    assert visuals.count("if (!HasExtraSlot(inventory)") == 2
+    assert "container.Scale = Vector2.One * layoutScale" in visuals and "slot.Scale =" not in visuals
+    assert 'GetNode("%MerchantVisual").AddChild(token)' in visuals
+    position = re.search(r'ShinGetterToken", Position = new Vector2\((-?\d+)f, (-?\d+)f\)', visuals)
+    anchor = tuple(map(int, position.groups()))
+    # 0.115 scene-local slot centers. Bound whole textures with circles, including rotated tokens.
+    slots = [(-278.84375, -396.0327), (-205.88232, -362.8048), (-168.23901, -313.06396),
+             (-349.44287, -341.7987), (-288.79053, -305.7395), (-231.11938, -261.6062)]
+    radii = (math.hypot(105, 60) + math.hypot(86, 58)) / 2
+    assert min(math.dist(anchor, other) for other in slots) - radii > 40
+    reactions = source("Nodes/Screens/Shops/ShinGetterMerchantReactions")
+    assert "model.IsBlitzShop" in reactions and "entry is BlitzMerchantEntry" in reactions
+    welcome = reactions.split("void PlayWelcome", 1)[1].split("void ShowWelcome", 1)[0]
+    assert "player?.Character is ShinGetter" in welcome and "relic.FundedBlitzShop(model)" in welcome
+    assert re.search(r"if \(funded && relic.IsUsedUp\)\s+return;", welcome.split("TryShow(", 1)[0])
+    assert "if (!funded && !relic.IsUsedUp)" in welcome
+    assert "permit.FundedBlitzShop(" in source("Nodes/Screens/Shops/ShinGetterMerchantVisuals")
+    for lang in ("zhs", "eng", "jpn"):
+        merchant = localized(lang, "merchant_room")
+        for key in ("title", "add_card", "open_available", "open_used", "purchase_used"):
+            assert merchant["SHIN_GETTER_BLITZ." + key]
+        assert "{Card}" in merchant["SHIN_GETTER_BLITZ.add_card"]
+        for key in ("PRIMAL_GETTER", "FIRST_EVOLUTION", "GUARDIAN_GOD", "SOLAR_BATTLESHIP"):
+            assert localized(lang, "events")[f"S_G_E_GETTER_MANDALA.pages.INITIAL.options.{key}.description"]
+
+
+if __name__ == "__main__":
+    check_cards()
+    print("B1.5.0 card/power static contracts passed (3 languages)")
+    check_blitz()
+    print("issue#315 Blitz static contracts passed (8/6/2 options, chest, certificate, slots)")

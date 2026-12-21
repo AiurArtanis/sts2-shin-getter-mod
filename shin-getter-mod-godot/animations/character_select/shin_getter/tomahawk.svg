@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="660" height="430" viewBox="610 -140 660 430">
+  <!-- Local X follows the painted shaft to Getter One's grip. -->
+  <g transform="translate(992 82) rotate(22.75)" fill="#09070d" stroke="#09070d"
+     stroke-width="3" stroke-linejoin="round">
+    <!-- Explicit geometry for both blades; no symbol lookup in the SVG importer. -->
+    <g id="lower">
+      <path d="M-69 0 C-72 83 -145 125 -243 78 C-129 196 129 196 243 78 C145 125 72 83 69 0 Z"/>
+      <path fill="#fff" d="M-243 78 C-129 196 129 196 243 78 C205 96 173 101 141 99 C63 144 -63 144 -141 99 C-173 101 -205 96 -243 78 Z"/>
+    </g>
+    <g id="upper" transform="scale(1 -1)">
+      <path d="M-69 0 C-72 83 -145 125 -243 78 C-129 196 129 196 243 78 C145 125 72 83 69 0 Z"/>
+      <path fill="#fff" d="M-243 78 C-129 196 129 196 243 78 C205 96 173 101 141 99 C63 144 -63 144 -141 99 C-173 101 -205 96 -243 78 Z"/>
+    </g>
+    <!-- Axial spear point, bindings, collar and continuous shaft highlight. -->
+    <path d="M-400 0 L-332 -14 L-315 -8 H-94 L-82 -13 H88 L100 -7 H297 V7 H100 L88 13 H-82 L-94 8 H-315 L-332 14 Z"/>
+    <path fill="#fff" stroke="none" d="M-387 0 L-333 -10 L-321 -4 Z M-315 -4 H-84 L-74 0 H-315 Z M-70 -5 H99 L103 0 H-64 Z M112 -3 H297 V0 H112 Z"/>
+    <path fill="#fff" stroke-width="2" d="M-304 -12 L-291 -9 L-265 12 L-278 9 Z
+      M-269 -12 L-256 -9 L-230 12 L-243 9 Z M-234 -12 L-221 -9 L-195 12 L-208 9 Z
+      M-199 -12 L-186 -9 L-160 12 L-173 9 Z M-164 -12 L-151 -9 L-125 12 L-138 9 Z
+      M-129 -12 L-116 -9 L-90 12 L-103 9 Z M-94 -12 L-81 -9 L-55 12 L-68 9 Z"/>
+    <path d="M104 0 L129 -52 L147 -58 L132 -8 V8 L147 58 L129 52 Z"/>
+  </g>
+</svg>

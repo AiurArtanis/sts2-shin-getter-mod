@@ -1,9 +1,13 @@
 #nullable enable
+using System.Collections.Generic;
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Runs;
+using ShinGetterMod.Models.Characters;
 using ShinGetterMod.Models.Relics;
 
 namespace ShinGetterMod.Nodes.Screens.Shops;
@@ -31,6 +35,22 @@ internal static class ShinGetterMerchantVisuals
     {
         if (room == null)
             return;
+
+        if (room is NBlitzMerchantRoom)
+        {
+            // Native AfterRoomIsLoaded orders the local player first, then builds visuals in that order.
+            var players = AccessTools.FieldRefAccess<NMerchantRoom, List<Player>>(room, "_players");
+            for (int i = 0; i < room.PlayerVisuals.Count && i < players.Count; i++)
+            {
+                var player = players[i];
+                if (player.Character is not ShinGetter)
+                    continue;
+                var permit = player.GetRelic<SGR_GoodCitizenCard>();
+                Refresh(room.PlayerVisuals[i], permit is { IsUsedUp: false }
+                    && permit.FundedBlitzShop(RunManager.Instance.MerchantSynchronizer.GetInventoryFor(player)));
+            }
+            return;
+        }
 
         bool useCitizenTexture = ShouldUseCitizenTexture();
         foreach (NMerchantCharacter visual in room.PlayerVisuals)

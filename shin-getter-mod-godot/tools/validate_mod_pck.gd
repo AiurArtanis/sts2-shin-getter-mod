@@ -40,6 +40,20 @@ func _initialize() -> void:
 		ensure(not resource.begins_with("res://src/") and not resource.begins_with("res://tools/") and not resource.begins_with("res://art_sources/"), "Development resource leaked")
 		ensure(not resource.get_file().begins_with("sprite_0") and not resource.ends_with(".md5"), "Source frame/editor metadata leaked")
 	ensure(resources.size() == expected.size(), "Package inventory count mismatch")
+	# The game reads these with Spine's FileAccess API, bypassing remaps.
+	for actor in ["getter_one", "getter_two", "getter_three", "shin_getter_dragon"]:
+		var directory := "res://animations/combat/shin_getter/%s/" % actor
+		var path_base := directory + str(actor)
+		if not ensure(expected.has(path_base + ".spjson") and expected.has(path_base + ".atlas.txt"),
+			"Missing combat rig: " + path_base):
+			continue
+		var rig = JSON.parse_string(FileAccess.get_file_as_string(path_base + ".spjson"))
+		ensure(rig is Dictionary and rig.has("animations") and rig["animations"].has("idle"),
+			"Unreadable combat rig: " + path_base)
+		for line in FileAccess.get_file_as_string(path_base + ".atlas.txt").split("\n"):
+			var page := str(line).strip_edges()
+			if page.ends_with(".png"):
+				ensure(expected.has(directory + page + ".import"), "Missing rig texture: " + directory + page)
 	var textures := 0
 	var audio := 0
 	var atlases := 0

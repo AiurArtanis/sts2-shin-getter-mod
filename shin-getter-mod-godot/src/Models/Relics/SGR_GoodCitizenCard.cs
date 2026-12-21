@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -53,11 +55,21 @@ public sealed class SGR_GoodCitizenCard : ShinGetterRelicBase
     {
         base.AfterCloned();
         _freePurchaseActIndices = new List<int>();
+        _fundedShop = null;
     }
 
-    // Blitz shops use free choices rather than gold; do not roll an unusable permit.
-    protected override bool IsAllowedInternal(IRunState runState) =>
-        runState.GameMode != GameMode.Blitz && base.IsAllowedInternal(runState);
+    private WeakReference<MerchantInventory> _fundedShop;
+
+    internal bool FundedBlitzShop(MerchantInventory inventory) =>
+        _fundedShop != null && _fundedShop.TryGetTarget(out var funded) && funded == inventory;
+
+    internal void GrantBlitzChoice(MerchantInventory inventory)
+    {
+        if (inventory.Player != Owner || IsUsedThisAct || !inventory.IsBlitzShop || FundedBlitzShop(inventory))
+            return;
+        _fundedShop = new WeakReference<MerchantInventory>(inventory);
+        inventory.BlitzChoicesRemaining++;
+    }
 
     public override decimal ModifyMerchantPrice(Player player, MerchantEntry entry, decimal originalPrice)
     {
@@ -73,9 +85,17 @@ public sealed class SGR_GoodCitizenCard : ShinGetterRelicBase
 
     public override Task AfterItemPurchased(Player player, MerchantEntry itemPurchased, int goldSpent)
     {
-        if (player != Owner || player.RunState.CurrentRoom is not MerchantRoom
-            || player.RunState.GameMode == GameMode.Blitz || itemPurchased is BlitzMerchantEntry
-            || IsUsedThisAct || goldSpent != 0)
+        if (player != Owner || player.RunState.CurrentRoom is not MerchantRoom || IsUsedThisAct || goldSpent != 0)
+            return Task.CompletedTask;
+
+        // Only consume a choice granted by this instance, never a permit just obtained in the shop.
+        if (player.RunState.GameMode == GameMode.Blitz)
+        {
+            if (itemPurchased is not BlitzMerchantEntry blitz || _fundedShop == null
+                || !_fundedShop.TryGetTarget(out var inventory) || !inventory.BlitzEntries.Contains(blitz))
+                return Task.CompletedTask;
+        }
+        else if (itemPurchased is BlitzMerchantEntry)
             return Task.CompletedTask;
 
         Flash();

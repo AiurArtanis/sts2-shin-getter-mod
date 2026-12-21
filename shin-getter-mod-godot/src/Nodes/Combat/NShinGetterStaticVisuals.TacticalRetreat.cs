@@ -59,6 +59,7 @@ public static partial class NShinGetterStaticVisuals
                     }
                 }
                 active.Stop();
+                NShinGetterSpine.SetSeparation(active, !forward);
                 active.Animation = NShinGetterSpriteSequence.FusionAnimationName;
                 active.SpeedScale = 1f;
                 active.Frame = sample.Frame;

@@ -30,6 +30,7 @@ public sealed class SGC_GetterTomahawk : ShinGetterCardBase
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
         await DamageCmd.Attack(base.DynamicVars.Damage.BaseValue).FromCard(this, cardPlay).Targeting(cardPlay.Target)
+            .WithAttackerAnim("Attack", HasForm(Owner, ShinGetterForm.Getter1) ? 0.52f : 0f)
             .BeforeDamage(() => ShinGetterCombatVfx.PlayTomahawk(Owner.Creature, cardPlay.Target))
             .WithHitFx("vfx/vfx_flying_slash").Execute(choiceContext);
 

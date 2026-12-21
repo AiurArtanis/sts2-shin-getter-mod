@@ -1,4 +1,9 @@
 {
+  "SHIN_GETTER_BLITZ.title": "Getter's Gift",
+  "SHIN_GETTER_BLITZ.add_card": "Add 1 [gold]{Card}[/gold] to your deck.",
+  "SHIN_GETTER_BLITZ.open_available": "That card again... Fine, one extra pick!",
+  "SHIN_GETTER_BLITZ.open_used": "You've used that card here already!",
+  "SHIN_GETTER_BLITZ.purchase_used": "That one's on me. Put the card away!",
   "SHIN_GETTER_GOOD_CITIZEN.open_available": "That card again... One item. That's all!",
   "SHIN_GETTER_GOOD_CITIZEN.open_used": "You're paying this time, right?",
   "SHIN_GETTER_GOOD_CITIZEN.purchase_used": "Not a single coin? ...Take it. And put that card away!"

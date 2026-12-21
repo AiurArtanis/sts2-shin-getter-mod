@@ -12,15 +12,18 @@ using MegaCrit.Sts2.Core.Extensions;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 using ShinGetterMod.Models.Cards;
 using ShinGetterMod.Models.Characters;
 using ShinGetterMod.Models.Enchantments;
 using ShinGetterMod.Models.Relics;
+using ShinGetterMod.Nodes.Events;
 
 namespace ShinGetterMod.Models.Events;
 
@@ -107,7 +110,36 @@ public sealed class SGE_GetterMandala : EventModel
         if (owner.Deck.Cards.Any(card => IsGetterNamedCard(card) && card.IsUpgradable))
             options.Add(new EventOption(this, UpgradeGetterCards, InitialOptionKey("GUARDIAN_GOD")));
 
+        options.Add(CardReward<SGC_AntiEvolution>("IRON_GETTER"));
+        options.Add(CardReward<SGC_BackupPlan>("GETTER_ARC"));
         return options;
+    }
+
+    private EventOption CardReward<T>(string pageName) where T : CardModel
+    {
+        // Constructing the random options must not create cards or advance run RNGs.
+        return new EventOption(this, Grant, InitialOptionKey(pageName), HoverTipFactory.FromCard<T>());
+
+        async Task Grant()
+        {
+            Player owner = EventOwner;
+            var room = owner.RunState.CurrentRoom;
+            var added = await CardPileCmd.Add(owner.RunState.CreateCard<T>(owner), PileType.Deck);
+            Finish(pageName);
+
+            // Preview the actual receipt (egg upgrades can replace the input card).
+            // The local animation must never block the synchronized choice or replay a grant.
+            try
+            {
+                if (added.success && room is EventRoom current && current.ModelId == Id
+                    && ReferenceEquals(owner.RunState.CurrentRoom, current) && owner.Deck.Cards.Contains(added.cardAdded))
+                    ShinGetterEventCardPreview.Show(added, current);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Getter Mandala preview failed for {pageName}: {ex}");
+            }
+        }
     }
 
     private async Task ReplaceGetterFurnace()
@@ -172,9 +204,18 @@ public sealed class SGE_GetterMandala : EventModel
     private async Task SelectAndEnchant<T>(Func<CardModel, bool> cardFilter, string pageName)
         where T : EnchantmentModel
     {
-        var prefs = new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, 0, 3);
+        await EnchantCards<T>(EventOwner, cardFilter, cancelable: false);
+        Finish(pageName);
+    }
+
+    internal static async Task<bool> EnchantCards<T>(Player owner, Func<CardModel, bool> cardFilter, bool cancelable)
+        where T : EnchantmentModel
+    {
+        var prefs = new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, 0, 3)
+        {
+            Cancelable = cancelable
+        };
         EnchantmentModel enchantment = ModelDb.Enchantment<T>();
-        Player owner = EventOwner;
         IEnumerable<CardModel> cards = await CardSelectCmd.FromDeckForEnchantment(
             owner,
             enchantment,
@@ -182,13 +223,17 @@ public sealed class SGE_GetterMandala : EventModel
             card => card != null && cardFilter(card),
             prefs);
 
+        bool applied = false;
         foreach (CardModel card in cards)
+        {
             await ApplyEnchantment<T>(card, 1);
+            applied = true;
+        }
 
-        Finish(pageName);
+        return applied;
     }
 
-    private Task ApplyEnchantment<T>(CardModel card, int amount)
+    private static Task ApplyEnchantment<T>(CardModel card, int amount)
         where T : EnchantmentModel
     {
         CardCmd.Enchant<T>(card, amount);

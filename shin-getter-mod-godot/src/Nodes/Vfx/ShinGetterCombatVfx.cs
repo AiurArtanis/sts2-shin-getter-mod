@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Utilities;
+using ShinGetterMod.Nodes.Combat;
 
 namespace ShinGetterMod.Nodes.Vfx;
 
@@ -158,13 +159,12 @@ internal static partial class ShinGetterCombatVfx
         await Cmd.Wait(0.75f);
     }
 
-    public static async Task PlayThunderField(Creature owner, IEnumerable<Creature> targets)
+    public static async Task PlayThunderField(NCombatRoom? combatRoom, Creature owner, IEnumerable<Creature> targets)
     {
-        NCombatRoom? combatRoom = NCombatRoom.Instance;
-        Control? container = combatRoom?.CombatVfxContainer;
-        if (combatRoom == null || container == null)
+        if (!IsCurrentRoom(combatRoom) || combatRoom!.CombatVfxContainer is not { } container)
             return;
 
+        NShinGetterSpine.ReleaseThunder(combatRoom.GetCreatureNode(owner));
         List<Creature> livingTargets = targets.Where(target => target.IsAlive).ToList();
         Vector2 size = container.Size;
         if (size.X < 100f || size.Y < 100f)
@@ -186,9 +186,10 @@ internal static partial class ShinGetterCombatVfx
         thunderTween.TweenCallback(Callable.From(root.QueueFreeSafely));
 
         await Cmd.Wait(0.16f);
+        if (!IsCurrentRoom(combatRoom)) return;
         foreach (Creature target in livingTargets)
         {
-            if (combatRoom.GetCreatureNode(target) is { } targetNode)
+            if (combatRoom.GetCreatureNode(target) is { } targetNode && IsCurrentTarget(combatRoom, target, targetNode))
                 AddFlash(targetNode.VfxSpawnPosition, ThunderCyan, 155f, 0.22f);
         }
 
@@ -312,15 +313,33 @@ internal static partial class ShinGetterCombatVfx
         return Cmd.Wait(0.08f);
     }
 
+    internal static bool IsCurrentRoom(NCombatRoom? room) =>
+        GodotObject.IsInstanceValid(room) && ReferenceEquals(NCombatRoom.Instance, room)
+        && room.IsInsideTree() && !room.IsQueuedForDeletion();
+
+    private static bool IsCurrentTarget(NCombatRoom? room, Creature entity, NCreature? node) =>
+        IsCurrentRoom(room)
+        && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion()
+        && ReferenceEquals(room!.GetCreatureNode(entity), node);
+
     public static async Task PlayTomahawk(Creature owner, Creature target)
     {
-        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
-        NCreature? targetNode = NCombatRoom.Instance?.GetCreatureNode(target);
+        var room = NCombatRoom.Instance;
+        NCreature? ownerNode = room?.GetCreatureNode(owner);
+        NCreature? targetNode = room?.GetCreatureNode(target);
         if (ownerNode == null || targetNode == null)
             return;
 
         Vector2 source = ownerNode.VfxSpawnPosition + Vector2.Up * 20f;
         Vector2 destination = targetNode.VfxSpawnPosition;
+        if (NShinGetterSpine.Playing(ownerNode, "getter_tomahawk"))
+        {
+            // The travelling axe is in the armature. Only the target flash is external.
+            await Cmd.Wait(0.18f);
+            if (!IsCurrentTarget(room, target, targetNode)) return;
+            AddFlash(destination, GetterRay, 80f, 0.16f);
+            return;
+        }
         Node2D axe = CreateTomahawkNode();
         axe.GlobalPosition = source;
         NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(axe);
@@ -330,6 +349,7 @@ internal static partial class ShinGetterCombatVfx
         tween.TweenProperty(axe, "rotation", Mathf.Tau * 2.4f, 0.18f);
         tween.Chain().TweenCallback(Callable.From(axe.QueueFreeSafely));
         await Cmd.Wait(0.18f);
+        if (!IsCurrentTarget(room, target, targetNode)) return;
         AddFlash(destination, GetterRay, 80f, 0.16f);
     }
 
