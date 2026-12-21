@@ -45,7 +45,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         if ((cardName == null && state.CardClip && sprite.IsPlaying()
                 && sprite.Animation == state.ActiveOneShotAnimation
                 && trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit")
-            || ShouldKeepActiveSpecialAnimation(sprite, state, trigger))
+            || ShouldKeepActiveSpecialAnimation(sprite, state, trigger, newCard: cardName != null))
         {
             state.NextActionSpeedScale = 1f;
             return true;
@@ -97,7 +97,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         };
         state.NextActionSpeedScale = 1f;
         sprite.Play(animationName);
-        if (state.CardClip) sprite.SetFrameAndProgress(0, 0f);
+        if (cardName != null) sprite.SetFrameAndProgress(0, 0f);
         return true;
     }
 
@@ -166,12 +166,19 @@ internal static class NShinGetterSpriteAnimationStateMachine
     private static bool ShouldKeepActiveSpecialAnimation(
         AnimatedSprite2D sprite,
         State state,
-        string trigger) =>
-        (sprite.IsPlaying() || NShinGetterShiningSparkSequence.IsControlling(sprite)
-            || NShinGetterStarSlashSequence.IsControlling(sprite))
-        && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
-            || NShinGetterStarSlashSequence.IsControlling(sprite) && trigger is "Block" or "Idle")
-        && IsSpecialAnimation(state.ActiveOneShotAnimation);
+        string trigger,
+        bool newCard = false)
+    {
+        bool star = NShinGetterStarSlashSequence.IsControlling(sprite);
+        bool manual = star || NShinGetterShiningSparkSequence.IsControlling(sprite);
+        // The next card owns a fresh track. Only an explicitly controlled
+        // sequence can outlive this boundary, not an earlier Dragon attack.
+        if (newCard && !manual) return false;
+        return (sprite.IsPlaying() || manual)
+            && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
+                || star && trigger is "Block" or "Idle")
+            && IsSpecialAnimation(state.ActiveOneShotAnimation);
+    }
 
     private static bool IsSpecialAnimation(string animationName) =>
         animationName is NShinGetterSpriteSequence.CycloneAnimationName

@@ -74,8 +74,9 @@ internal static partial class ShinGetterCombatVfx
 
     public static async Task PlayFlashRush(Creature owner, Creature target)
     {
-        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
-        NCreature? targetNode = NCombatRoom.Instance?.GetCreatureNode(target);
+        var room = NCombatRoom.Instance;
+        NCreature? ownerNode = room?.GetCreatureNode(owner);
+        NCreature? targetNode = room?.GetCreatureNode(target);
         if (ownerNode == null || targetNode == null)
             return;
 
@@ -96,6 +97,7 @@ internal static partial class ShinGetterCombatVfx
             tween.TweenProperty(ownerNode, "global_position", origin, 0.12f).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
             await Cmd.Wait(0.19f);
         }
+        if (!IsCurrentTarget(room, target, targetNode)) return;
         AddFlash(targetCenter, WhiteFlash, 210f, 0.18f);
         target.GetVfxContainer()?.AddChildSafely(NBigSlashImpactVfx.Create(targetCenter, 0f, GetterRay));
         NGame.Instance?.ScreenShake(ShakeStrength.Medium, ShakeDuration.Short);
@@ -157,13 +159,15 @@ internal static partial class ShinGetterCombatVfx
         if (TestMode.IsOn)
             return;
 
-        NCreature? targetNode = NCombatRoom.Instance?.GetCreatureNode(target);
+        var room = NCombatRoom.Instance;
+        NCreature? targetNode = room?.GetCreatureNode(target);
         if (targetNode == null)
             return;
 
-        if (NShinGetterSpine.Playing(NCombatRoom.Instance?.GetCreatureNode(owner), "grapple"))
+        if (NShinGetterSpine.Playing(room?.GetCreatureNode(owner), "grapple"))
         {
             await Cmd.Wait(0.45f);
+            if (!IsCurrentTarget(room, target, targetNode)) return;
             AddFlash(targetNode.VfxSpawnPosition, GetterRay, 64f, 0.12f);
             return;
         }

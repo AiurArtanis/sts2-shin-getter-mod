@@ -8,8 +8,10 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.ValueProps;
 using ShinGetterMod.Audio;
+using ShinGetterMod.Nodes.Combat;
 using ShinGetterMod.Nodes.Vfx;
 
 namespace ShinGetterMod.Models.Cards;
@@ -38,13 +40,18 @@ public sealed class SGC_PoseidonThunder : ShinGetterCardBase
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        if (ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out float voiceDurationSeconds))
-            await Cmd.Wait(voiceDurationSeconds * 3f / 5f);
+        var room = NCombatRoom.Instance;
+        var owner = Owner.Creature;
+        NShinGetterStaticVisuals.TryPlayCardAction(owner, GetActionAnimationTrigger() ?? "Cast", nameof(SGC_PoseidonThunder));
+        float lead = ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out float voiceDurationSeconds)
+            ? voiceDurationSeconds * 3f / 5f : 0f;
+        NShinGetterSpine.ChargeThunder(room?.GetCreatureNode(owner), lead);
+        if (lead > 0f) await Cmd.Wait(lead);
 
         await DamageCmd.Attack(DynamicVars.Damage.BaseValue).FromCard(this, cardPlay)
             .WithNoAttackerAnim()
             .TargetingAllOpponents(CombatState)
-            .BeforeDamage(() => ShinGetterCombatVfx.PlayThunderField(Owner.Creature, CombatState.GetOpponentsOf(Owner.Creature)))
+            .BeforeDamage(() => ShinGetterCombatVfx.PlayThunderField(room, owner, CombatState.GetOpponentsOf(owner)))
             .WithHitFx("vfx/vfx_attack_lightning").Execute(choiceContext);
 
         foreach (var enemy in CombatState.GetOpponentsOf(Owner.Creature).Where(creature => creature.IsAlive))

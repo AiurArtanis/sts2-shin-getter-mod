@@ -264,6 +264,7 @@ public abstract class ShinGetterCardBase : CardModel
             "SGC_GetterFlash",
             "SGC_GetterRush",
             "SGC_GetterWill",
+            "SGC_PoseidonThunder",
             "SGC_SaintDragonRoar",
             "SGC_ShiningSpark",
             "SGC_StarSlash",

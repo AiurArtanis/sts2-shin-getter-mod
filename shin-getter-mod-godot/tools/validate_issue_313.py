@@ -46,6 +46,29 @@ def check(rig, actor):
             assert ("hit", 1.2833 if dragon else 1.2333) in events
 
 
+def check_review(source):
+    state, core, extra, thunder, rig = source
+    assert "newCard: cardName != null" in state
+    assert "if (newCard && !manual) return false;" in state
+    assert "cardName == null && state.CardClip" in state
+    assert "ReferenceEquals(NCombatRoom.Instance, room)" in core
+    assert "ReferenceEquals(room!.GetCreatureNode(entity), node)" in core
+    assert "GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion()" in core
+    axe = core.split("Task PlayTomahawk(", 1)[1].split("public static Node2D", 1)[0]
+    guard = "if (!IsCurrentTarget(room, target, targetNode)) return;"
+    assert len(axe.split("await Cmd.Wait(0.18f);")) == 3
+    for tail in axe.split("await Cmd.Wait(0.18f);")[1:]:
+        assert tail.strip().startswith(guard)
+    grapple = extra.split("Task PlayGrappleVines(", 1)[1]
+    assert grapple.split("await Cmd.Wait(0.45f);", 1)[1].strip().startswith(guard)
+    assert 'voiceDurationSeconds * 3f / 5f : 0f' in thunder
+    assert thunder.index("ChargeThunder(") < thunder.index("if (lead > 0f) await Cmd.Wait(lead)") < thunder.index("PlayThunderField(")
+    assert core.index("ReleaseThunder(") < core.index("CreateFullscreenThunderNet(size)")
+    assert "ThunderRelease / lead" in rig and "ThunderRelease = 0.8833f" in rig
+    assert 'GetAnimationSpeed("thunder") * ThunderRelease' in rig
+    assert '"thunder" when _thunderReleased' in rig
+
+
 def main():
     pages, clips, uids = 0, 0, set()
     for actor in PER_FORM:
@@ -89,7 +112,30 @@ def main():
     for path in ("NShinGetterShiningSparkSequence.cs", "NShinGetterStarSlashSequence.cs"):
         text = (combat / path).read_text(encoding="utf-8")
         assert "NShinGetterSpine.Seek" in text and "NShinGetterSpine.IsRendering" in text
-    print("issue#313 PASS: 4 rigs, 65 clips, 47 atlas pages, 16 mutations rejected. Runtime not exercised.")
+    nodes = ROOT / "src/Nodes"
+    review = [f.read_text(encoding="utf-8") for f in (
+        combat / "NShinGetterSpriteAnimationStateMachine.cs",
+        nodes / "Vfx/ShinGetterCombatVfx.cs",
+        nodes / "Vfx/ShinGetterCombatVfx.Extra.cs",
+        ROOT / "src/Models/Cards/SGC_PoseidonThunder.cs",
+        combat / "NShinGetterSpine.cs")]
+    check_review(review)
+    mutants = [(0, "newCard: cardName != null"), (0, "newCard && !manual"),
+               (0, "cardName == null && state.CardClip"), (1, "ReferenceEquals(NCombatRoom.Instance, room)"),
+               (1, "ReferenceEquals(room!.GetCreatureNode(entity), node)"), (1, "!node.IsQueuedForDeletion()"),
+               (1, "if (!IsCurrentTarget(room, target, targetNode)) return;"),
+               (2, "if (!IsCurrentTarget(room, target, targetNode)) return;"),
+               (3, "voiceDurationSeconds * 3f / 5f : 0f"), (4, "ThunderRelease / lead"),
+               (4, "ThunderRelease = 0.8833f"), (4, '"thunder" when _thunderReleased')]
+    for index, token in mutants:
+        changed = review.copy()
+        changed[index] = changed[index].replace(token, "removed")
+        try:
+            check_review(changed)
+        except AssertionError:
+            continue
+        raise AssertionError("Accepted mutation " + token)
+    print("issue#313 PASS: 4 rigs, 65 clips, 47 pages, 16 resource and 12 review mutations rejected. Static only.")
 
 
 if __name__ == "__main__":
