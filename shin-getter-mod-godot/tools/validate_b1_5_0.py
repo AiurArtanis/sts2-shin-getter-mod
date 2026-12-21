@@ -15,7 +15,23 @@ def localized(lang, table):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def check_fatal_examples():
+    # Static test vectors: (eligible before this hit, actual receiver, WasTargetKilled).
+    # The game still has to supply these snapshots/results in native combat.
+    cases = [
+        ("Surprise", [({"merc"}, "merc", True), ({"sneaky", "fat"}, "fat", False),
+                      ({"sneaky", "fat"}, "fat", True)], 4),
+        ("Reattach", [(set(), "segment1", True), ({"segment2"}, "segment2", True)], 2),
+        ("Minion", [({"leader"}, "minion", True)], 0),
+        ("Two kills, third alive", [({"a", "b", "c"}, "a", True), ({"b", "c"}, "b", True)], 4),
+        ("Lost eligibility", [({"a"}, "a", False), (set(), "a", True)], 0),
+    ]
+    for name, hits, expected in cases:
+        assert sum(2 for eligible, receiver, killed in hits if killed and receiver in eligible) == expected, name
+
+
 def check_cards():
+    check_fatal_examples()
     thunder = source("Models/Cards/SGC_PoseidonThunder")
     assert "new DamageVar(7m," in thunder and "Damage.Upgrade" not in thunder
     assert thunder.count(".UpgradeValueBy(2m)") == 3
@@ -27,7 +43,11 @@ def check_cards():
     assert "TargetType.RandomEnemy" in liger and "cardPlay.Target" not in liger
     assert "ResolveEnergyXValue() + (IsUpgraded ? 1 : 0)" in liger
     assert liger.index("Apply<BufferPower>") < liger.index("if (x <= 0)") < liger.index("TargetingRandomOpponents")
-    assert "ShouldOwnerDeathTriggerFatal()" in liger
+    assert liger.count("DamageCmd.Attack(") == liger.count(".Execute(choiceContext)") == 1
+    before_hit = liger.split(".BeforeDamage(() =>", 1)[1].split("return Task.CompletedTask;", 1)[0]
+    assert "eligibleByHit.Add(CombatState.GetOpponentsOf(Owner.Creature)" in before_hit
+    assert "enemy.IsAlive && enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal())" in before_hit
+    assert "attack.Results.Zip(eligibleByHit)" in liger and "SelectMany" not in liger
     assert "result.WasTargetKilled && eligible.Remove(result.Receiver)" in liger
     assert 'kills * DynamicVars["SGP_Ki"].BaseValue' in liger
     wane = source("Models/Powers/SGP_Wane")

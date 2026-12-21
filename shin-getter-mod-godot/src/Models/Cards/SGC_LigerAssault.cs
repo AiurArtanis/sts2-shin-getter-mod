@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
@@ -46,15 +47,23 @@ public sealed class SGC_LigerAssault : ShinGetterCardBase
         if (x <= 0)
             return;
 
-        // Like Feed, check Fatal eligibility before death removes the target's powers.
-        var eligible = CombatState.GetOpponentsOf(Owner.Creature)
-            .Where(enemy => enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal())).ToHashSet();
+        // Each BeforeDamage call precedes one Results group. Earlier hits can spawn enemies
+        // or change Fatal eligibility, and death can remove powers before Execute returns.
+        var eligibleByHit = new List<HashSet<Creature>>();
         var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue).WithHitCount(x).FromCard(this, cardPlay)
             .TargetingRandomOpponents(CombatState)
             .AfterAttackerAnim(AccelerateFollowupAnimations(x))
+            .BeforeDamage(() =>
+            {
+                eligibleByHit.Add(CombatState.GetOpponentsOf(Owner.Creature)
+                    .Where(enemy => enemy.IsAlive && enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal()))
+                    .ToHashSet());
+                return Task.CompletedTask;
+            })
             .WithHitFx("vfx/vfx_scratch").Execute(choiceContext);
-        int kills = attack.Results.SelectMany(hit => hit)
-            .Count(result => result.WasTargetKilled && eligible.Remove(result.Receiver));
+        int kills = 0;
+        foreach (var (hit, eligible) in attack.Results.Zip(eligibleByHit))
+            kills += hit.Count(result => result.WasTargetKilled && eligible.Remove(result.Receiver));
         if (kills > 0)
             await PowerCmd.Apply<SGP_Ki>(choiceContext, Owner.Creature, kills * DynamicVars["SGP_Ki"].BaseValue, Owner.Creature, this);
     }
