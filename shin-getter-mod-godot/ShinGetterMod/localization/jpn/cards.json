@@ -135,7 +135,7 @@
   "S_G_C_ENABLE.title": "再動",
   "S_G_C_ENABLE.description": "[red]真ゲッター1[/red]に[gold]変形[/gold]し、現在のターンを終了して、追加ターンを{SGP_Enable:diff()}得る。",
   "S_G_C_ANTI_EVOLUTION.title": "非進化体",
-  "S_G_C_ANTI_EVOLUTION.description": "敵味方全体に{SGP_Seal:diff()}ターンの[gold]封印[/gold]を付与する。",
+  "S_G_C_ANTI_EVOLUTION.description": "[getter_ray]進化[/getter_ray]を{SGP_Evolution:diff()}得る。\n敵味方全体を{SGP_Seal:diff()}ターン[gold]封印[/gold]する。",
   "S_G_C_DESPERATION.title": "窮地",
   "S_G_C_DESPERATION.description": "[getter_ray]進化[/getter_ray]を{SGP_Evolution:diff()}、[gold]気力[/gold]を{SGP_Ki:diff()}得る。HPを1にし、戦闘終了後に失ったHPを回復する。\n[red]真ゲッター1[/red]：[gold]筋力[/gold]を{StrengthPower:diff()}得る。\n[white]真ゲッター2[/white]：{Energy:energyIcons()}を得て、カードを{Cards:diff()}枚引く。\n[yellow]真ゲッター3[/yellow]：[gold]バッファー[/gold]を{BufferPower:diff()}、[gold]アーティファクト[/gold]を{ArtifactPower:diff()}得る。",
   "S_G_C_STONER_SUNSHINE.title": "ストナーサンシャイン",
