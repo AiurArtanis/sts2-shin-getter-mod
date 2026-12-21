@@ -3,9 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -15,14 +13,13 @@ namespace ShinGetterMod.Models.Cards;
 
 /// <summary>
 /// 狮虎突击 | 攻击 | 稀有 | X费 | 二号/攻防一体
-/// 随机造成 10 伤害 X 次，每次斩杀获得 2 气力
+/// 随机造成 10 伤害 X 次，每击杀一名敌人获得 2 气力
 /// 二号机：获得 1 分身和 1 缓冲
 /// </summary>
 public sealed class SGC_LigerAssault : ShinGetterCardBase
 {
     protected override bool HasEnergyCostX => true;
-    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
-        WithContextualHoverTips(new[] { HoverTipFactory.Static(StaticHoverTip.Fatal) });
+
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
         new DamageVar(10m, ValueProp.Move),
@@ -47,23 +44,15 @@ public sealed class SGC_LigerAssault : ShinGetterCardBase
         if (x <= 0)
             return;
 
-        // Each BeforeDamage call precedes one Results group. Earlier hits can spawn enemies
-        // or change Fatal eligibility, and death can remove powers before Execute returns.
-        var eligibleByHit = new List<HashSet<Creature>>();
         var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue).WithHitCount(x).FromCard(this, cardPlay)
             .TargetingRandomOpponents(CombatState)
             .AfterAttackerAnim(AccelerateFollowupAnimations(x))
-            .BeforeDamage(() =>
-            {
-                eligibleByHit.Add(CombatState.GetOpponentsOf(Owner.Creature)
-                    .Where(enemy => enemy.IsAlive && enemy.Powers.All(power => power.ShouldOwnerDeathTriggerFatal()))
-                    .ToHashSet());
-                return Task.CompletedTask;
-            })
             .WithHitFx("vfx/vfx_scratch").Execute(choiceContext);
-        int kills = 0;
-        foreach (var (hit, eligible) in attack.Results.Zip(eligibleByHit))
-            kills += hit.Count(result => result.WasTargetKilled && eligible.Remove(result.Receiver));
+        // Deduplicate receivers within each hit, not across separate deaths after revival.
+        int kills = attack.Results.Sum(hit => hit
+            .Where(result => result.WasTargetKilled && result.Receiver.Side != Owner.Creature.Side)
+            .Select(result => result.Receiver)
+            .Distinct().Count());
         if (kills > 0)
             await PowerCmd.Apply<SGP_Ki>(choiceContext, Owner.Creature, kills * DynamicVars["SGP_Ki"].BaseValue, Owner.Creature, this);
     }
