@@ -40,6 +40,8 @@ internal sealed partial class NShinGetterSpine : Node2D
     private bool _failed;
     private bool _showing;
     private bool _separating;
+    private const float ThunderRelease = 0.8833f;
+    private bool _thunderReleased;
 
     internal static NShinGetterSpine? Attach(AnimatedSprite2D sprite, string? sourceName = null)
     {
@@ -200,6 +202,7 @@ internal sealed partial class NShinGetterSpine : Node2D
                 : elapsed < end ? Mathf.Lerp(0.48f, 0.88f, (elapsed - release) / (end - release))
                 : 0.88f + elapsed - end;
         }
+        if (wanted == "thunder" && !_thunderReleased) seconds = Math.Min(seconds, ThunderRelease);
         _entry!.Call("set_track_time", seconds);
         _rig.Call("update_skeleton", 0f);
         if (wanted == "getter_beam") UpdateBeam();
@@ -251,13 +254,15 @@ internal sealed partial class NShinGetterSpine : Node2D
         if (Attach(sprite) is not { } driver) return;
         driver._manualTime = -1f;
         driver._cuePlayed = false;
+        driver._thunderReleased = false;
         driver._beam = driver._center = null;
         driver._clip = "";
     }
 
     private static NShinGetterSpine? Active(NCreature? owner, string clip)
     {
-        if (owner?.Visuals == null) return null;
+        if (!IsInstanceValid(owner) || !owner.IsInsideTree() || owner.IsQueuedForDeletion()
+            || !IsInstanceValid(owner.Visuals)) return null;
         foreach (string name in Hosts)
         {
             var host = owner.Visuals.GetNodeOrNull<AnimatedSprite2D>("Visuals/" + name);
@@ -270,6 +275,29 @@ internal sealed partial class NShinGetterSpine : Node2D
     }
 
     internal static bool Playing(NCreature? owner, string clip) => Active(owner, clip) != null;
+
+    // Voice 037 has a three-fifths lead only when played. In the silent
+    // path seek directly to the release pose instead of introducing a wait.
+    internal static void ChargeThunder(NCreature? owner, float lead)
+    {
+        if (Active(owner, "thunder") is not { } driver) return;
+        driver._host.SpeedScale = lead > 0f ? ThunderRelease / lead : 1f;
+    }
+
+    internal static void ReleaseThunder(NCreature? owner)
+    {
+        if (Active(owner, "thunder") is not { } driver || driver._thunderReleased) return;
+        try
+        {
+            var sprite = driver._host;
+            float frame = (float)sprite.SpriteFrames.GetAnimationSpeed("thunder") * ThunderRelease;
+            sprite.SetFrameAndProgress((int)frame, frame - (int)frame);
+            sprite.SpeedScale = 1f;
+            driver._thunderReleased = true;
+            driver.SyncPose();
+        }
+        catch (Exception ex) { driver.Fail(ex); }
+    }
 
     internal static void TrackBeam(NCreature? owner, Node2D beam, Vector2 aim, bool center = false)
     {
@@ -300,7 +328,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             "getter_tomahawk" when seconds >= 0.4f => kin + "boomerang_slash",
             "flash_cross" when seconds >= 0.36f => kin + "quick_slash",
             "combo_attack" when seconds >= 0.31f => kin + "quick_slash",
-            "thunder" when seconds >= 0.8833f => "event:/sfx/characters/defect/defect_lightning_evoke",
+            "thunder" when _thunderReleased => "event:/sfx/characters/defect/defect_lightning_evoke",
             "plasma_drill_hurricane" when seconds >= 1.5f => "event:/sfx/characters/defect/defect_lightning_channel",
             _ => null
         };
