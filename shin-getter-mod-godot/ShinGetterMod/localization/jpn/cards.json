@@ -77,7 +77,7 @@
   "S_G_C_DARK_CAPE.title": "漆黒のマント",
   "S_G_C_DARK_CAPE.description": "{Block:diff()}[gold]ブロック[/gold]を得る。このターン、[gold]ブロック[/gold]でダメージを完全に防ぐたび、敵全体に{Damage:diff()}ダメージを与える。\n[red]真ゲッター1[/red]：[gold]空中[/gold]を3得る。",
   "S_G_C_BACKUP_PLAN.title": "予備プラン",
-  "S_G_C_BACKUP_PLAN.description": "{Block:diff()}ブロックを得る。\n手札を好きな枚数廃棄する。廃棄したカードタイプ1種類につきカードを1枚引く。\n[white]真ゲッター2[/white]：{Energy:energyIcons()}を得る。",
+  "S_G_C_BACKUP_PLAN.description": "手札を好きな枚数廃棄し、廃棄したカードの種類ごとに1枚引く。{Block:diff()}ブロックを得る。\n[red]真ゲッター1[/red]：[gold]気力[/gold]を{SGP_Ki:diff()}得る。\n[white]真ゲッター2[/white]：{Energy:energyIcons()}を得る。\n[yellow]真ゲッター3[/yellow]：[gold]不屈[/gold]を{SGP_Indomitable:diff()}得る。",
   "S_G_C_BACKUP_PLAN.selectionScreenPrompt": "好きな枚数のカードを選んで廃棄する。",
   "S_G_C_GRAPPLE.title": "グラップル",
   "S_G_C_GRAPPLE.description": "[gold]脱力[/gold]を{WeakPower:diff()}付与する。このターン、多段攻撃のヒット回数が{SGP_Grapple:diff()}回減る。\n[yellow]真ゲッター3[/yellow]：敵は[gold]筋力[/gold]を{StrengthPower:diff()}失う。",
