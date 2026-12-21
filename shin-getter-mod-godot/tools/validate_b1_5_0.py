@@ -1,5 +1,6 @@
 """Source and localization contracts only; no game or build is started."""
 import json
+import re
 from pathlib import Path
 
 
@@ -48,6 +49,53 @@ def check_cards():
         assert "+" in powers["S_G_P_SUPER_KI.upgradedDescription"]
 
 
+def check_blitz():
+    patch = source("Patches/ShinGetterBlitzRewardsPatch")
+    assert "player.Character is ShinGetter && player.RunState.GameMode == GameMode.Blitz" in patch
+    assert patch.count("!IsEligible(player)") == 2 and "if (IsEligible(player)" in patch
+    for guard in ("room is not TreasureRoom", "run.CurrentActIndex < 1", "rng.NextInt(2) != 0",
+                  "stats.PlayerId == player.NetId", "choice.wasPicked", "stats.RelicsRemoved",
+                  "TreasureRoomRelicSynchronizer.CurrentRelics", "DistinctBy(relic => relic.Id)",
+                  "candidates.Count == 0", "RelicCmd.Replace(furnace", "GetPlayerSlotIndex(player)",
+                  "player.RunState.TotalFloor", 'ForRoom(player, "merchant").NextInt(options.Count)'):
+        assert guard in patch, guard
+    assert "PlayerRng.Shops" not in patch and "RelicRarity.Event" not in patch
+    entry = source("Nodes/Screens/Shops/ShinGetterBlitzEntry")
+    first, second, third = re.split(r"case [012]:", entry.split("private static LocString Mandala")[0])[1:]
+    invasions = source("Events/ShinGetterEventInvasionService.Issue89") + source("Events/ShinGetterEventInvasionService.Issue238")
+    awards = set(re.findall(r"Add(?:Fourth|Event)Card<(SGC_\w+)>\(owner\)", invasions))
+    # Evolution Resonance is also awarded by an event, but is an ordinary Uncommon.
+    direct = {name for name in awards if re.search(
+        r"CardRarity\.Event|: ShinGetterEventCardBase", source("Models/Cards/" + name))}
+    offers = re.findall(r"yield return Card<(SGC_\w+)>", first)
+    assert len(offers) == 8 and set(offers) == direct, (offers, direct)
+    assert "SGC_InsectVirus" not in entry and "SGC_BrokenDrill" not in entry
+    assert second.count("yield return") == 4
+    assert all(x in second for x in ("SGC_SaintDragonRoar", "SGE_Devolution", "SGE_Adaptation", "GetterUpgrades"))
+    assert "SGC_ShinForm" not in second and "SGR_EmperorsFragment" not in second
+    assert third.count("yield return") == 2 and "SGC_ShinForm" in third and "SGR_EmperorsFragment" in third
+    assert "cancelable: true" in entry and "return applied;" in source("Models/Events/SGE_GetterMandala")
+    assert "RelicCmd.Replace(furnace, SGR_EmperorsFragment.CreateFrom(furnace))" in entry
+    permit = source("Models/Relics/SGR_GoodCitizenCard")
+    assert "IsAllowedInternal" not in permit and "entry is BlitzMerchantEntry" in permit
+    assert permit.count("inventory.BlitzChoicesRemaining++") == 1
+    assert permit.index("AfterItemPurchased") < permit.index("inventory.BlitzEntries.Contains(blitz)") < permit.index("FreePurchaseActIndices.Add(")
+    visuals = source("Patches/ShinGetterBlitzShopVisualPatch")
+    assert "NMerchantInventory.Initialize" in visuals and "Instantiate<NBlitzMerchantSlot>" in visuals
+    assert "NBlitzMerchantButton.Setup" in visuals and "Array.Resize(ref ___TokenSlots, 7)" in visuals
+    reactions = source("Nodes/Screens/Shops/ShinGetterMerchantReactions")
+    assert "model.IsBlitzShop" in reactions and "entry is BlitzMerchantEntry" in reactions
+    for lang in ("zhs", "eng", "jpn"):
+        merchant = localized(lang, "merchant_room")
+        for key in ("title", "add_card", "open_available", "open_used", "purchase_used"):
+            assert merchant["SHIN_GETTER_BLITZ." + key]
+        assert "{Card}" in merchant["SHIN_GETTER_BLITZ.add_card"]
+        for key in ("PRIMAL_GETTER", "FIRST_EVOLUTION", "GUARDIAN_GOD", "SOLAR_BATTLESHIP"):
+            assert localized(lang, "events")[f"S_G_E_GETTER_MANDALA.pages.INITIAL.options.{key}.description"]
+
+
 if __name__ == "__main__":
     check_cards()
     print("B1.5.0 card/power static contracts passed (3 languages)")
+    check_blitz()
+    print("issue#315 Blitz static contracts passed (8/4/2 options, chest, certificate, slots)")

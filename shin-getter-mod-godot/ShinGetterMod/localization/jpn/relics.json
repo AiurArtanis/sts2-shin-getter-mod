@@ -18,7 +18,7 @@
   "S_G_R_MUSASHI_CLONE.description": "各戦闘で最初に受ける致命傷を無効にする。\n[gold]真ゲッター1[/gold]：[gold]熱血[/gold]を1得る。\n[gold]真ゲッター2[/gold]：[gold]加速[/gold]を1得る。\n[gold]真ゲッター3[/gold]：[gold]不屈[/gold]を1得る。\n[gold]真ゲッタードラゴン[/gold]：上記の順番で3つの効果をすべて得る。",
   "S_G_R_MUSASHI_CLONE.flavor": "今回も、彼は残ることを選んだ。",
   "S_G_R_GOOD_CITIZEN_CARD.title": "良き市民証",
-  "S_G_R_GOOD_CITIZEN_CARD.description": "ショップでの最初の購入が無料になる。各マップ1回まで。",
+  "S_G_R_GOOD_CITIZEN_CARD.description": "ショップでの最初の購入が無料になる。各マップ1回まで。ブリッツでは代わりに商人の報酬をもう1つ選べる。",
   "S_G_R_GOOD_CITIZEN_CARD.flavor": "実に正式に見える。正式すぎて怪しい。",
   "S_G_R_GO_NAGAI_SMILE.title": "永井豪の笑顔",
   "S_G_R_GO_NAGAI_SMILE.description": "戦闘開始時、ランダムな[gold]精神コマンドカード[/gold]を1枚手札に加える。",

@@ -18,7 +18,7 @@
   "S_G_R_MUSASHI_CLONE.description": "The first time you would take fatal damage each combat, prevent that damage.\n[gold]Shin Getter 1[/gold]: Gain 1 [gold]Valor[/gold].\n[gold]Shin Getter 2[/gold]: Gain 1 [gold]Accel[/gold].\n[gold]Shin Getter 3[/gold]: Gain 1 [gold]Persist[/gold].\n[gold]Shin Getter Dragon[/gold]: Gain all three effects in the order above.",
   "S_G_R_MUSASHI_CLONE.flavor": "This time, he still chooses to stay behind.",
   "S_G_R_GOOD_CITIZEN_CARD.title": "Good Citizen Card",
-  "S_G_R_GOOD_CITIZEN_CARD.description": "Your first shop purchase is free. Once per act map.",
+  "S_G_R_GOOD_CITIZEN_CARD.description": "Your first shop purchase is free. Once per act map. In Blitz, choose 1 extra reward at the merchant instead.",
   "S_G_R_GOOD_CITIZEN_CARD.flavor": "It looks official. Suspiciously official.",
   "S_G_R_GO_NAGAI_SMILE.title": "Go Nagai's Smile",
   "S_G_R_GO_NAGAI_SMILE.description": "At the start of each combat, add 1 random [gold]Spirit Command card[/gold] to your hand.",

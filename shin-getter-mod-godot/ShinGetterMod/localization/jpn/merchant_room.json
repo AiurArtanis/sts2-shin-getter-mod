@@ -1,4 +1,9 @@
 {
+  "SHIN_GETTER_BLITZ.title": "ゲッターの贈り物",
+  "SHIN_GETTER_BLITZ.add_card": "[gold]{Card}[/gold]を1枚デッキに加える。",
+  "SHIN_GETTER_BLITZ.open_available": "またその証か……もう一つだけ選んでいいぞ！",
+  "SHIN_GETTER_BLITZ.open_used": "その証はもう使っただろう！",
+  "SHIN_GETTER_BLITZ.purchase_used": "一つはおまけだ。その証をしまってくれ！",
   "SHIN_GETTER_GOOD_CITIZEN.open_available": "またその証か……持っていくのは一つだけだぞ！",
   "SHIN_GETTER_GOOD_CITIZEN.open_used": "今度はちゃんと払うんだろうな？",
   "SHIN_GETTER_GOOD_CITIZEN.purchase_used": "一枚も払わないのか？……持っていけ。その証はもうしまえ！"

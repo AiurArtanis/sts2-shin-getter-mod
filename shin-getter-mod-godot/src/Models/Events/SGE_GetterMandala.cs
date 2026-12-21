@@ -172,9 +172,18 @@ public sealed class SGE_GetterMandala : EventModel
     private async Task SelectAndEnchant<T>(Func<CardModel, bool> cardFilter, string pageName)
         where T : EnchantmentModel
     {
-        var prefs = new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, 0, 3);
+        await EnchantCards<T>(EventOwner, cardFilter, cancelable: false);
+        Finish(pageName);
+    }
+
+    internal static async Task<bool> EnchantCards<T>(Player owner, Func<CardModel, bool> cardFilter, bool cancelable)
+        where T : EnchantmentModel
+    {
+        var prefs = new CardSelectorPrefs(CardSelectorPrefs.EnchantSelectionPrompt, 0, 3)
+        {
+            Cancelable = cancelable
+        };
         EnchantmentModel enchantment = ModelDb.Enchantment<T>();
-        Player owner = EventOwner;
         IEnumerable<CardModel> cards = await CardSelectCmd.FromDeckForEnchantment(
             owner,
             enchantment,
@@ -182,13 +191,17 @@ public sealed class SGE_GetterMandala : EventModel
             card => card != null && cardFilter(card),
             prefs);
 
+        bool applied = false;
         foreach (CardModel card in cards)
+        {
             await ApplyEnchantment<T>(card, 1);
+            applied = true;
+        }
 
-        Finish(pageName);
+        return applied;
     }
 
-    private Task ApplyEnchantment<T>(CardModel card, int amount)
+    private static Task ApplyEnchantment<T>(CardModel card, int amount)
         where T : EnchantmentModel
     {
         CardCmd.Enchant<T>(card, amount);
