@@ -31,24 +31,29 @@ internal static class ShinGetterBlitzShopVisualPatch
             extra.Name = "ShinGetterBlitzEntry";
             container.AddChild(extra);
         }
+        // NMerchantSlot tweens its own absolute scale (1.0 / 1.1) on focus changes.
+        // Scale the dedicated Blitz parent instead, preserving native hitboxes and neighbors.
+        const float layoutScale = 0.8f;
+        container.PivotOffset = Vector2.Zero;
+        container.Scale = Vector2.One * layoutScale;
         for (int i = 0; i < 7; i++)
         {
             var slot = container.GetChild<NBlitzMerchantSlot>(i);
-            slot.Scale = Vector2.One * 0.8f;
-            slot.Position = new Vector2(i == 6 ? 860 : 440 + 420 * (i % 3), 225 + 250 * (i / 3));
+            slot.Position = new Vector2(i == 6 ? 860 : 440 + 420 * (i % 3), 225 + 250 * (i / 3)) / layoutScale;
         }
     }
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(NBlitzMerchantButton), nameof(NBlitzMerchantButton.Setup))]
-    private static void PrepareTokens(MerchantInventory inventory, ref Sprite2D[] ___TokenSlots)
+    private static void PrepareTokens(NBlitzMerchantButton __instance, MerchantInventory inventory,
+        ref Sprite2D[] ___TokenSlots)
     {
         // UpdateTokens indexes this second array both on room entry and after every purchase.
         if (!HasExtraSlot(inventory) || ___TokenSlots.Length != 6)
             return;
-        var first = ___TokenSlots[0];
-        var token = new Sprite2D { Name = "ShinGetterToken", Position = new Vector2(-62f, 35f) };
-        first.GetParent().AddChild(token);
+        // Anchor below the two animated rows, not on any one token's moving Spine slot.
+        var token = new Sprite2D { Name = "ShinGetterToken", Position = new Vector2(-397f, -190f) };
+        __instance.GetNode("%MerchantVisual").AddChild(token);
         Array.Resize(ref ___TokenSlots, 7);
         ___TokenSlots[6] = token;
     }

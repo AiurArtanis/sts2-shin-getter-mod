@@ -15,6 +15,7 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Rooms;
+using ShinGetterMod.Models.Characters;
 using ShinGetterMod.Models.Relics;
 
 namespace ShinGetterMod.Nodes.Screens.Shops;
@@ -61,8 +62,22 @@ internal static class ShinGetterMerchantReactions
             MerchantInventory? model = inventory.Inventory;
             Player? player = GetLocalPlayer(inventory);
             SGR_GoodCitizenCard? relic = player?.GetRelic<SGR_GoodCitizenCard>();
-            if (relic != null && model != null)
+            if (relic != null && model != null && (!model.IsBlitzShop || player?.Character is ShinGetter))
             {
+                if (model.IsBlitzShop)
+                {
+                    bool funded = relic.FundedBlitzShop(model);
+                    // ShowOpenInventory waits 0.75 s. A faster successful claim already supplied
+                    // the purchase line and sound; suppress both parts of the delayed greeting.
+                    if (funded && relic.IsUsedUp)
+                        return;
+                    if (!funded && !relic.IsUsedUp)
+                    {
+                        // A permit acquired inside this shop never granted a choice here.
+                        TryPlay(nativeSfx, volume);
+                        return;
+                    }
+                }
                 GreetingState state = Greetings.GetValue(model, _ => new GreetingState());
                 state.PendingKey = null;
                 if (!state.Greeted)

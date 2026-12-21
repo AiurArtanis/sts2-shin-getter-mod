@@ -1,5 +1,6 @@
 """Source and localization contracts only; no game or build is started."""
 import json
+import math
 import re
 from pathlib import Path
 
@@ -90,7 +91,10 @@ def check_blitz():
     offers = re.findall(r"yield return Card<(SGC_\w+)>", first)
     assert len(offers) == 8 and set(offers) == direct, (offers, direct)
     assert "SGC_InsectVirus" not in entry and "SGC_BrokenDrill" not in entry
-    assert second.count("yield return") == 4
+    assert second.count("yield return") == 6
+    for name in ("SGC_AntiEvolution", "SGC_BackupPlan"):
+        assert name not in first and name not in third
+        assert second.count(f"yield return Card<{name}>(player)") == 1
     assert all(x in second for x in ("SGC_SaintDragonRoar", "SGE_Devolution", "SGE_Adaptation", "GetterUpgrades"))
     assert "SGC_ShinForm" not in second and "SGR_EmperorsFragment" not in second
     assert third.count("yield return") == 2 and "SGC_ShinForm" in third and "SGR_EmperorsFragment" in third
@@ -103,8 +107,23 @@ def check_blitz():
     visuals = source("Patches/ShinGetterBlitzShopVisualPatch")
     assert "NMerchantInventory.Initialize" in visuals and "Instantiate<NBlitzMerchantSlot>" in visuals
     assert "NBlitzMerchantButton.Setup" in visuals and "Array.Resize(ref ___TokenSlots, 7)" in visuals
+    assert visuals.count("if (!HasExtraSlot(inventory)") == 2
+    assert "container.Scale = Vector2.One * layoutScale" in visuals and "slot.Scale =" not in visuals
+    assert 'GetNode("%MerchantVisual").AddChild(token)' in visuals
+    position = re.search(r'ShinGetterToken", Position = new Vector2\((-?\d+)f, (-?\d+)f\)', visuals)
+    anchor = tuple(map(int, position.groups()))
+    # 0.115 scene-local slot centers. Bound whole textures with circles, including rotated tokens.
+    slots = [(-278.84375, -396.0327), (-205.88232, -362.8048), (-168.23901, -313.06396),
+             (-349.44287, -341.7987), (-288.79053, -305.7395), (-231.11938, -261.6062)]
+    radii = (math.hypot(105, 60) + math.hypot(86, 58)) / 2
+    assert min(math.dist(anchor, other) for other in slots) - radii > 40
     reactions = source("Nodes/Screens/Shops/ShinGetterMerchantReactions")
     assert "model.IsBlitzShop" in reactions and "entry is BlitzMerchantEntry" in reactions
+    welcome = reactions.split("void PlayWelcome", 1)[1].split("void ShowWelcome", 1)[0]
+    assert "player?.Character is ShinGetter" in welcome and "relic.FundedBlitzShop(model)" in welcome
+    assert re.search(r"if \(funded && relic.IsUsedUp\)\s+return;", welcome.split("TryShow(", 1)[0])
+    assert "if (!funded && !relic.IsUsedUp)" in welcome
+    assert "permit.FundedBlitzShop(" in source("Nodes/Screens/Shops/ShinGetterMerchantVisuals")
     for lang in ("zhs", "eng", "jpn"):
         merchant = localized(lang, "merchant_room")
         for key in ("title", "add_card", "open_available", "open_used", "purchase_used"):
@@ -118,4 +137,4 @@ if __name__ == "__main__":
     check_cards()
     print("B1.5.0 card/power static contracts passed (3 languages)")
     check_blitz()
-    print("issue#315 Blitz static contracts passed (8/4/2 options, chest, certificate, slots)")
+    print("issue#315 Blitz static contracts passed (8/6/2 options, chest, certificate, slots)")

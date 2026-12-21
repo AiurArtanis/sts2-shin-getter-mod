@@ -60,10 +60,12 @@ public sealed class SGR_GoodCitizenCard : ShinGetterRelicBase
 
     private WeakReference<MerchantInventory> _fundedShop;
 
+    internal bool FundedBlitzShop(MerchantInventory inventory) =>
+        _fundedShop != null && _fundedShop.TryGetTarget(out var funded) && funded == inventory;
+
     internal void GrantBlitzChoice(MerchantInventory inventory)
     {
-        if (inventory.Player != Owner || IsUsedThisAct || !inventory.IsBlitzShop
-            || (_fundedShop != null && _fundedShop.TryGetTarget(out var prior) && prior == inventory))
+        if (inventory.Player != Owner || IsUsedThisAct || !inventory.IsBlitzShop || FundedBlitzShop(inventory))
             return;
         _fundedShop = new WeakReference<MerchantInventory>(inventory);
         inventory.BlitzChoicesRemaining++;
