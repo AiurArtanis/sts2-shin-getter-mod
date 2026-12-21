@@ -107,6 +107,15 @@ public static partial class NShinGetterStaticVisuals
         return creatureNode != null && TryPlayGetterActionAnimation(creatureNode, trigger);
     }
 
+    internal static bool TryPlayCardAction(Creature creature, string trigger, string cardName)
+    {
+        var node = NCombatRoom.Instance?.GetCreatureNode(creature);
+        if (node == null || !TryGetVisibleFormAnimation(node, out var form)) return false;
+        if (NShinGetterSpriteAnimationStateMachine.TryPlay(form.Sprite, trigger, form.EnsureLoaded, cardName))
+            return true;
+        return TryPlayGetterActionAnimation(node, trigger);
+    }
+
     public static bool TryPlayStonerSunshineAnimation(Creature creature, float sequenceDurationSeconds)
     {
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
@@ -291,7 +300,8 @@ public static partial class NShinGetterStaticVisuals
         Func<Task> onSecondHalf,
         float fallbackFirstHalfDuration = 0.56f,
         float? firstHalfDurationOverride = null,
-        Func<Task>? waitBeforeSecondHalf = null)
+        Func<Task>? waitBeforeSecondHalf = null,
+        string? cardName = null)
     {
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
         if (creatureNode == null || !TryGetVisibleFormAnimation(creatureNode, out FormAnimation formAnimation))
@@ -305,7 +315,7 @@ public static partial class NShinGetterStaticVisuals
 
         AnimatedSprite2D sprite = formAnimation.Sprite;
         NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(sprite, firstHalfSpeedScale);
-        if (!TryPlayVisibleActionAnimation(sprite, trigger, formAnimation.EnsureLoaded))
+        if (!NShinGetterSpriteAnimationStateMachine.TryPlay(sprite, trigger, formAnimation.EnsureLoaded, cardName))
         {
             await Cmd.CustomScaledWait(fallbackFirstHalfDuration, fallbackFirstHalfDuration);
             if (waitBeforeSecondHalf != null)
@@ -319,6 +329,8 @@ public static partial class NShinGetterStaticVisuals
         int frameCount = frames?.GetFrameCount(animation) ?? 0;
         double framesPerSecond = frames?.GetAnimationSpeed(animation) ?? 0d;
         int secondHalfFrame = Math.Max(1, frameCount / 2);
+        if (animation == "flash_cross")
+            secondHalfFrame = Math.Max(1, Mathf.RoundToInt(0.36f * (float)framesPerSecond));
         float firstHalfDuration = firstHalfDurationOverride
             ?? (frameCount > 1 && framesPerSecond > 0d
                 ? (float)(secondHalfFrame / framesPerSecond / Math.Max(0.05f, firstHalfSpeedScale))
@@ -394,7 +406,18 @@ public static partial class NShinGetterStaticVisuals
         for (int i = 0; i < 12; i++)
             CreateRisingRayRing(rayWrap, i, i % 3 == 0 ? getterRayGlow : getterRay);
 
-        Sprite2D? silhouette = CreateGetterRaySilhouette(creatureNode, vfxContainer, getterRayGlow);
+        // The seal check has already succeeded. Finish the evolution under
+        // the existing ray veil before the real form is applied.
+        bool evolving = false;
+        if (TryGetVisibleFormAnimation(creatureNode, out var from)
+            && from.Sprite.Name != "ShinDragon"
+            && NShinGetterSpine.Prepare(from.Sprite, "evolve_dragon") != null)
+        {
+            NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(from.Sprite, 2.4f / 0.82f);
+            evolving = TryPlayCardAction(creature, "Cast", "SGC_ShinForm")
+                && from.Sprite.Animation == "evolve_dragon";
+        }
+        Sprite2D? silhouette = evolving ? null : CreateGetterRaySilhouette(creatureNode, vfxContainer, getterRayGlow);
         if (silhouette != null)
         {
             Tween silhouetteTween = silhouette.CreateTween();
@@ -479,9 +502,12 @@ public static partial class NShinGetterStaticVisuals
                 Centered = source.Centered,
                 Offset = source.Offset,
                 ZIndex = 96 + index,
-                SelfModulate = new Color(0.62f, 0.86f, 1f, 0f),
+                Modulate = new Color(0.62f, 0.86f, 1f, 0f),
+                FlipH = source.FlipH,
+                FlipV = source.FlipV,
             };
             vfxContainer.AddChild(ghost);
+            NShinGetterSpine.Attach(ghost, source.Name.ToString());
             ghost.GlobalTransform = source.GlobalTransform;
             ghost.Play();
             ghosts.Add(ghost);
@@ -489,17 +515,17 @@ public static partial class NShinGetterStaticVisuals
             Vector2 initialPosition = ghost.Position;
             Vector2 spreadPosition = initialPosition + Vector2.Right * centered * ShadeAfterimageSpacing;
             Tween tween = ghost.CreateTween();
-            tween.TweenProperty(ghost, "self_modulate:a", 0.44f, 0.08f)
+            tween.TweenProperty(ghost, "modulate:a", 0.44f, 0.08f)
                 .SetEase(Tween.EaseType.Out)
                 .SetTrans(Tween.TransitionType.Sine);
             tween.Parallel().TweenProperty(ghost, "position", spreadPosition, 0.12f)
                 .SetEase(Tween.EaseType.Out)
                 .SetTrans(Tween.TransitionType.Sine);
-            tween.Chain().TweenProperty(ghost, "self_modulate:a", 0.12f, 0.10f);
+            tween.Chain().TweenProperty(ghost, "modulate:a", 0.12f, 0.10f);
             tween.Parallel().TweenProperty(ghost, "position", initialPosition, 0.14f)
                 .SetEase(Tween.EaseType.In)
                 .SetTrans(Tween.TransitionType.Sine);
-            tween.Chain().TweenProperty(ghost, "self_modulate:a", 0f, 0.10f);
+            tween.Chain().TweenProperty(ghost, "modulate:a", 0f, 0.10f);
             tween.TweenCallback(Callable.From(ghost.QueueFree));
         }
 
@@ -645,8 +671,11 @@ public static partial class NShinGetterStaticVisuals
         return true;
     }
 
-    private static FormVisual? ToFormVisual(Node2D? node) =>
-        node is CanvasItem item ? new FormVisual(item, node) : null;
+    private static FormVisual? ToFormVisual(Node2D? node)
+    {
+        if (node is AnimatedSprite2D sprite) NShinGetterSpine.Attach(sprite);
+        return node is CanvasItem item ? new FormVisual(item, node) : null;
+    }
 
     private static bool TryPlayVisibleActionAnimation(
         AnimatedSprite2D animation,
@@ -826,6 +855,7 @@ public static partial class NShinGetterStaticVisuals
         if (frameCount <= 0)
             return false;
 
+        NShinGetterSpine.SetSeparation(sprite, backwards);
         sprite.Animation = animation;
         sprite.Frame = backwards ? frameCount - 1 : 0;
         sprite.SpeedScale = 1f;

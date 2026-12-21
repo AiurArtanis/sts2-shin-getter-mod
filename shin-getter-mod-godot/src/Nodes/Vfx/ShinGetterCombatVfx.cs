@@ -12,6 +12,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Utilities;
+using ShinGetterMod.Nodes.Combat;
 
 namespace ShinGetterMod.Nodes.Vfx;
 
@@ -321,6 +322,13 @@ internal static partial class ShinGetterCombatVfx
 
         Vector2 source = ownerNode.VfxSpawnPosition + Vector2.Up * 20f;
         Vector2 destination = targetNode.VfxSpawnPosition;
+        if (NShinGetterSpine.Playing(ownerNode, "getter_tomahawk"))
+        {
+            // The travelling axe is in the armature. Only the target flash is external.
+            await Cmd.Wait(0.18f);
+            AddFlash(destination, GetterRay, 80f, 0.16f);
+            return;
+        }
         Node2D axe = CreateTomahawkNode();
         axe.GlobalPosition = source;
         NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(axe);
