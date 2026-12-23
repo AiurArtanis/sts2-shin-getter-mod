@@ -24,13 +24,13 @@ def checks(card, power):
     assert "Pile?.Type is PileType.Hand or PileType.Draw or PileType.Discard;" in card
     assert "Eligible => InPlayablePile && Owner.Creature.IsAlive" in card and "CurrentHp * 2L < Owner.Creature.MaxHp" in card
     assert "BeforeHandDraw(" in card and "player == Owner ? CheckThreshold(choiceContext)" in card
-    assert "delta < 0 && creature == Owner.Creature" in card and "AfterCardDrawn(" in card
+    assert "creature == Owner.Creature && delta != 0m ? CheckThreshold()" in card and "AfterCardDrawn(" in card
     assert "oldPileType == PileType.Play && card.Owner == Owner" in card
     assert "oldPileType == PileType.None && ReferenceEquals(card, _pendingSource)" in card
     assert "_pendingSource = cardPlay.Card;" in card and card.count("_pendingSource = null;") == 2
     assert "!CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)" in card
     assert "cardPlay.PlayIndex + 1 != cardPlay.PlayCount" in card and "_autoPlaying || !Eligible" in card
-    assert "AfterPotionUsed(" in card and "potion.Owner == Owner" in card
+    assert "AfterPotionUsed(" in card and "potion.Owner == Owner && !CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)" in card
     assert card.count("CardCmd.AutoPlay(") == 1 and "finally { _autoPlaying = false; }" in card
     assert card.index("PlayDivineTransform(") < card.index("Apply<BufferPower>") < card.index("await Transform(")
     assert "i < 2 && !creature.HasPower<SGP_ShinGetterOne>()" in card
@@ -87,7 +87,7 @@ def main():
     checks(card, power)
     for token in ("_pendingSource = cardPlay.Card;", "ReferenceEquals(card, _pendingSource)", "_pendingSource = null;",
                   "PileType.Hand", "PileType.Draw", "PileType.Discard", "BeforeHandDraw(", "InPlayablePile &&",
-                  "CurrentHp * 2L <", "delta < 0", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
+                  "CurrentHp * 2L <", "delta != 0m", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
                   "potion.Owner == Owner", "i < 2", "UpgradeValueBy(1m)", "PowerStackType.Single",
                   "AfterCardDrawnEarly(", "SGP_GetterRayOverflow.IsGetterCard", "power.Owner != Owner",
                   "amount <= 0m", "InfinitePlays >= 9", "finally { data.Playing.Remove(card); }"):
@@ -96,6 +96,16 @@ def main():
         except AssertionError:
             continue
         raise AssertionError(f"negative case escaped: {token}")
+    # Fairy in a Bottle: 41/80 -> 0/80 -> 24/80. Neither the zero-HP
+    # notification nor the inner potion may short-circuit the outer play.
+    for old, bad in (("delta != 0m", "delta < 0"), ("Owner.Creature.IsAlive", "true"),
+                     ("potion.Owner == Owner && !CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)",
+                      "potion.Owner == Owner"), ("CurrentHp * 2L <", "CurrentHp * 2L <=")):
+        try:
+            checks(card.replace(old, bad), power)
+        except AssertionError:
+            continue
+        raise AssertionError(f"death-prevention regression escaped: {bad}")
     common = read("src/Models/Cards/ShinGetterCardBase.cs")
     assert common.count("!CanTransformInCombat(player)") == 2
     assert "&& !player.Creature.HasPower<SGP_DivineGetter>()" in common
@@ -135,7 +145,7 @@ def main():
     assert 'new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm"' in voice
     assert 'TryPlayLine(player, LinesByCode["076"]' in voice and "await ShinGetterVoiceService.PlayDivineTransform" in card
     assets()
-    print("#279 PASS: source, 22 rejected mutations, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
+    print("#279 PASS: source, 26 rejected mutations including death prevention, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
 
 
 if __name__ == "__main__":

@@ -34,8 +34,10 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         && Owner.Creature.CurrentHp * 2L < Owner.Creature.MaxHp
         && CombatManager.Instance.IsInProgress && !CombatManager.Instance.IsOverOrEnding;
 
+    // Fairy in a Bottle can take the player from 0 back to less than half.
+    // The live HP and outer effect boundary decide eligibility on either sign.
     public override Task AfterCurrentHpChanged(Creature creature, decimal delta) =>
-        delta < 0 && creature == Owner.Creature ? CheckThreshold() : Task.CompletedTask;
+        creature == Owner.Creature && delta != 0m ? CheckThreshold() : Task.CompletedTask;
 
     // At combat entry HP can already be below half. Wait for opening relics
     // and the first form to settle, but do not require this card to be drawn.
