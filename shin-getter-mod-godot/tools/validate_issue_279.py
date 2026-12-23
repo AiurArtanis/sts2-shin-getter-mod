@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import subprocess
+import wave
 from io import BytesIO
 from pathlib import Path
 
@@ -20,7 +21,9 @@ def read(path):
 def checks(card, power):
     assert "base(3, CardType.Power, TargetType.Self)" in card
     assert "new PowerVar<BufferPower>(1m)" in card and 'DynamicVars["BufferPower"].UpgradeValueBy(1m)' in card
-    assert "Pile?.Type == PileType.Hand" in card and "CurrentHp * 2L < Owner.Creature.MaxHp" in card
+    assert "Pile?.Type is PileType.Hand or PileType.Draw or PileType.Discard;" in card
+    assert "Eligible => InPlayablePile && Owner.Creature.IsAlive" in card and "CurrentHp * 2L < Owner.Creature.MaxHp" in card
+    assert "BeforeHandDraw(" in card and "player == Owner ? CheckThreshold(choiceContext)" in card
     assert "delta < 0 && creature == Owner.Creature" in card and "AfterCardDrawn(" in card
     assert "oldPileType == PileType.Play && card.Owner == Owner" in card
     assert "!CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)" in card
@@ -80,7 +83,8 @@ def main():
     card = read("src/Models/Cards/SGC_DivineForm.cs")
     power = read("src/Models/Powers/SGP_DivineGetter.cs")
     checks(card, power)
-    for token in ("CurrentHp * 2L <", "delta < 0", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
+    for token in ("PileType.Hand", "PileType.Draw", "PileType.Discard", "BeforeHandDraw(", "InPlayablePile &&",
+                  "CurrentHp * 2L <", "delta < 0", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
                   "potion.Owner == Owner", "i < 2", "UpgradeValueBy(1m)", "PowerStackType.Single",
                   "AfterCardDrawnEarly(", "SGP_GetterRayOverflow.IsGetterCard", "power.Owner != Owner",
                   "amount <= 0m", "InfinitePlays >= 9", "finally { data.Playing.Remove(card); }"):
@@ -98,6 +102,7 @@ def main():
         def table(name):
             return json.loads(read(f"ShinGetterMod/localization/{locale}/{name}.json"))
         desc = table("cards")["S_G_C_DIVINE_FORM.description"]
+        assert table("characters")["SHIN_GETTER.voice.divineForm"].strip()
         title = table("powers")["S_G_P_DIVINE_GETTER.title"]
         buff = table("powers")["S_G_P_DIVINE_GETTER.description"]
         assert "50%" in desc and title in desc and table("powers")["S_G_P_EVOLUTION.title"] in buff
@@ -108,8 +113,18 @@ def main():
     storm = read("src/Audio/ShinGetterEncounterMusicService.cs").split("void PlayDivineStorm", 1)[1]
     assert storm.index("!ShinGetterChunibyoConfigService.IsBgmEnabled") < storm.index("StormSts2TrackId") < storm.index("StartTrack(")
     assert (ROOT / "audio/music/shin_getter/album/storm_sts2.mp3").is_file()
+    path = "audio/sfx/characters/shin_getter/voices/Ryoma_A3_short.wav"
+    audio = ROOT / path
+    assert hashlib.sha256(audio.read_bytes()).hexdigest() == "d76e616158c816955c9e25d46fe3b59097b959edb5d8ed879ab368d65bf4f3d0"
+    with wave.open(str(audio)) as clip:
+        assert (clip.getnchannels(), clip.getframerate(), clip.getsampwidth()) == (1, 48000, 2)
+        assert abs(clip.getnframes() / clip.getframerate() - 5.8983) < 0.001
+    assert "compress/mode=0" in read(path + ".import") and path in read("tools/validate-mod-resources.gd")
+    voice = read("src/Audio/ShinGetterVoiceService.cs")
+    assert 'new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm"' in voice
+    assert 'TryPlayLine(player, LinesByCode["076"]' in voice and "await ShinGetterVoiceService.PlayDivineTransform" in card
     assets()
-    print("#279 PASS: source, 14 rejected mutations, three languages, full images and 3 exact atlas deltas. Static only.")
+    print("#279 PASS: source, 19 rejected mutations, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
 
 
 if __name__ == "__main__":

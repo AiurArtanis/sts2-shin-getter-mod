@@ -81,5 +81,6 @@
   "SHIN_GETTER.voice.musashiHatOne": "[red][jitter]Musashi[/jitter]! ... Phew, I thought he'd died again.[/red]",
   "SHIN_GETTER.voice.musashiHatTwo": "[white][jitter]Musashi[/jitter]! ... Wait, this is just a hat, isn't it?[/white]",
   "SHIN_GETTER.voice.musashiHatThree": "[yellow][jitter]Musashi[/jitter]-senpai![/yellow]",
-  "SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]Musashi[/jitter]![/getter_ray]"
+  "SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]Musashi[/jitter]![/getter_ray]",
+  "SHIN_GETTER.voice.divineForm": "[red]In the end, all you've got left is guts and grit. [jitter]Get up![/jitter] Hayato! Benkei![/red]"
 }

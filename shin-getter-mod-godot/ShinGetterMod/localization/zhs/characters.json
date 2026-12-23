@@ -81,5 +81,6 @@
 	"SHIN_GETTER.voice.musashiHatOne": "[red][jitter]武藏[/jitter]——！……呼，差点以为他又死了一次。[/red]",
 	"SHIN_GETTER.voice.musashiHatTwo": "[white][jitter]武藏[/jitter]！……等等，这只是帽子吧？[/white]",
 	"SHIN_GETTER.voice.musashiHatThree": "[yellow][jitter]武藏[/jitter]前辈！[/yellow]",
-	"SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]武藏[/jitter]——！[/getter_ray]"
+	"SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]武藏[/jitter]——！[/getter_ray]",
+	"SHIN_GETTER.voice.divineForm": "[red]到最后剩下的只是气势和毅力。[jitter]给我起来[/jitter]，隼人，弁庆！[/red]"
 }

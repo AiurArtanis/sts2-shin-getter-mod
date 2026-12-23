@@ -77,6 +77,7 @@ const REQUIRED_RESOURCES := {
 	"res://audio/sfx/characters/shin_getter/voices/hayato_musashi_hat.wav": false,
 	"res://audio/sfx/characters/shin_getter/voices/benkei_musashi_hat.wav": false,
 	"res://audio/sfx/characters/shin_getter/voices/team_musashi_hat.wav": false,
+	"res://audio/sfx/characters/shin_getter/voices/Ryoma_A3_short.wav": false,
 	"res://audio/music/shin_getter/album/relief.mp3": false,
 	"res://audio/music/shin_getter/encounters/boss_overgrowth.mp3": false,
 	"res://audio/music/shin_getter/album/past.mp3": false,

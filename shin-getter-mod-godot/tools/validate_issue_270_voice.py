@@ -72,7 +72,7 @@ class HatVoiceTests(unittest.TestCase):
         old_rows, new_rows = dict(re.findall(pattern, baseline)), dict(re.findall(pattern, current))
         self.assertEqual(len(new_rows), len(re.findall(pattern, current)), "duplicate voice code")
         self.assertEqual({code: new_rows[code] for code in old_rows}, old_rows)
-        self.assertEqual(set(new_rows) - set(old_rows), {"072", "073", "074", "075"})
+        self.assertEqual(set(new_rows) - set(old_rows), {"072", "073", "074", "075", "076"})
 
     def test_approved_binary_and_imports(self):
         self.assertEqual([a["version"] for a in ASSETS], ["V9", "V9", "V7", "V5"])
@@ -108,7 +108,7 @@ class HatVoiceTests(unittest.TestCase):
             self.assertNotIn("死了好多年", loc["SHIN_GETTER.voice.musashiHatTwo"])
 
     def test_console_codes(self):
-        usage = "<001-047|049-050|052-067|072-075>"
+        usage = "<001-047|049-050|052-067|072-076>"
         require(read(VOICE), "Usage: sgs " + usage)
         console = read("src/Diagnostics/ShinGetterChunibyoConsoleCmd.cs")
         require(console, f'Args => "{usage}"', "Usage: sgs " + usage)

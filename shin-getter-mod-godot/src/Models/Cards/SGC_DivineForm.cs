@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
@@ -26,12 +27,19 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
     private bool _pending;
     private bool _autoPlaying;
 
-    private bool Eligible => Pile?.Type == PileType.Hand && Owner.Creature.IsAlive
+    private bool InPlayablePile => Pile?.Type is PileType.Hand or PileType.Draw or PileType.Discard;
+
+    private bool Eligible => InPlayablePile && Owner.Creature.IsAlive
         && Owner.Creature.CurrentHp * 2L < Owner.Creature.MaxHp
         && CombatManager.Instance.IsInProgress && !CombatManager.Instance.IsOverOrEnding;
 
     public override Task AfterCurrentHpChanged(Creature creature, decimal delta) =>
         delta < 0 && creature == Owner.Creature ? CheckThreshold() : Task.CompletedTask;
+
+    // At combat entry HP can already be below half. Wait for opening relics
+    // and the first form to settle, but do not require this card to be drawn.
+    public override Task BeforeHandDraw(Player player, PlayerChoiceContext choiceContext, ICombatState combatState) =>
+        player == Owner ? CheckThreshold(choiceContext) : Task.CompletedTask;
 
     public override Task AfterCardChangedPilesLate(CardModel card, PileType oldPileType, AbstractModel? clonedBy)
     {
@@ -44,11 +52,14 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
                 return TryAutoPlay(new BlockingPlayerChoiceContext());
             return Task.CompletedTask;
         }
-        _pending = false;
-        if (Pile?.Type != PileType.Hand) return Task.CompletedTask;
-        // Let Draw record the card before AutoPlay can remove this power.
-        // Direct retrieval by another card/potion still queues on that effect.
-        if (oldPileType == PileType.Draw && !CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner))
+        if (!InPlayablePile)
+        {
+            _pending = false;
+            return Task.CompletedTask;
+        }
+        // Preserve a pending trigger through discards, draws and reshuffles.
+        // Never remove a card in the middle of those pile transfers.
+        if (oldPileType is PileType.Hand or PileType.Draw or PileType.Discard or PileType.Play)
             return Task.CompletedTask;
         return CheckThreshold();
     }
@@ -60,7 +71,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
     {
         if (_autoPlaying || !Eligible) return Task.CompletedTask;
         // Desperation still has form rewards to settle after it changes HP. Defer
-        // even if this copy first enters the hand during that very same effect.
+        // even when this copy moves between eligible piles during that effect.
         if (CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner))
         {
             _pending = true;
@@ -91,11 +102,11 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         finally { _autoPlaying = false; }
     }
 
-    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    public override async Task BeforeCardPlayed(CardPlay cardPlay)
     {
         if (ReferenceEquals(cardPlay.Card, this) && cardPlay.PlayIndex == 0 && !Owner.Creature.HasPower<SGP_DivineGetter>())
-            ShinGetterVoiceService.PlayDivineTransform(Owner);
-        return base.BeforeCardPlayed(cardPlay);
+            await ShinGetterVoiceService.PlayDivineTransform(Owner);
+        await base.BeforeCardPlayed(cardPlay);
     }
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)

@@ -192,6 +192,7 @@ internal static class ShinGetterVoiceService
         new("073", null, "hayato_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatTwo", Category: VoicePlaybackCategory.FatalDamageResponse),
         new("074", null, "benkei_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatThree", Category: VoicePlaybackCategory.FatalDamageResponse),
         new("075", null, "team_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatDragon", Category: VoicePlaybackCategory.FatalDamageResponse),
+        new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm", Category: VoicePlaybackCategory.InterruptingNonCard),
     };
 
     private static readonly IReadOnlyDictionary<ShinGetterVoiceCue, VoiceLine> Lines = VoiceLines
@@ -448,17 +449,25 @@ internal static class ShinGetterVoiceService
     internal static bool AreLowHpThresholdVoicesSuppressed(Player player) =>
         PlaybackStates.GetOrCreateValue(player).LowHpVoiceSuppressionDepth > 0;
 
-    internal static void PlayDivineTransform(Player player)
+    internal static Task PlayDivineTransform(Player player)
     {
-        // The recording is optional. Do not consume a cue bit or load a missing clip.
-        const string path = AudioRoot + "divine_form.wav";
-        if (NonInteractiveMode.IsActive || !ResourceLoader.Exists(path)) return;
+        if (NonInteractiveMode.IsActive) return Task.CompletedTask;
         var mode = ShinGetterChunibyoConfigService.Current.VoiceMode;
         var state = PlaybackStates.GetOrCreateValue(player);
         if (mode == ShinGetterVoiceMode.Silent || (mode == ShinGetterVoiceMode.OncePerCombat && state.DivinePlayed))
-            return;
-        if (TryPlayVoiceAudio(player, path, VoicePlaybackCategory.Card, out _))
+            return Task.CompletedTask;
+        try
+        {
+            if (!TryPlayLine(player, LinesByCode["076"], out float seconds))
+                return Task.CompletedTask;
             state.DivinePlayed = true;
+            return Cmd.Wait(seconds);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"Divine Form voice unavailable: {ex.Message}");
+            return Task.CompletedTask;
+        }
     }
 
     internal static void PlayShinDragonTransform(Player player)
@@ -528,6 +537,7 @@ internal static class ShinGetterVoiceService
     {
         foreach (Player runPlayer in player.RunState.Players)
         {
+            if (PlaybackStates.TryGetValue(runPlayer, out var previous)) previous.DivinePlayed = false;
             if (runPlayer.Character is not ShinGetter)
                 continue;
 
@@ -537,7 +547,6 @@ internal static class ShinGetterVoiceService
             state.HasHandledFirstDamage = false;
             state.HasHandledLowHp50 = false;
             state.HasHandledLowHp25 = false;
-            state.DivinePlayed = false;
             state.LowHpVoiceSuppressionDepth = 0;
             state.CombatStartContext = null;
             state.PendingKillVoiceLines.Clear();
@@ -752,7 +761,7 @@ internal static class ShinGetterVoiceService
 
         if (!LinesByCode.TryGetValue(code, out VoiceLine? line))
         {
-            message = "Usage: sgs <001-047|049-050|052-067|072-075>";
+            message = "Usage: sgs <001-047|049-050|052-067|072-076>";
             return false;
         }
 
