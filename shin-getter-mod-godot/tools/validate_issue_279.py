@@ -94,7 +94,7 @@ def assets():
     gate = read("tools/validate-mod-resources.gd")
     for path, size, sha in (
         ("packed/card_portraits/shin_getter/s_g_c_divine_form", (1000, 760),
-         "6734441861e5c30b1557a3b48bab6aa859749d3b42822486364c9bb35c7cf69e"),
+         "aa0af5a21db6ef2c1be2285fc586cbdaa3bd03260150fb971f6e3eea5b6c350c"),
         ("powers/s_g_p_divine_getter", (256, 256),
          "428f26216c3dfc9970cd0f6ef2c9f4e11d1cf3481513766fecd111bc94e4c2a1"),
     ):
@@ -105,7 +105,7 @@ def assets():
             assert image.size == size
     for atlas, rect, slot_sha, sprite in (
         ("card_atlas_shin_getter_01", (500, 1520, 250, 190),
-         "30b8d94c0ffdca670ecd462bfc585e7dcc46bb2561e2e1f831142f5f7af8f526", "card_atlas.sprites/shin_getter/s_g_c_divine_form"),
+         "2a8678ebb45ab1fee74867ad8acb90a44c3ed35b447a427409838bf73f9ae97d", "card_atlas.sprites/shin_getter/s_g_c_divine_form"),
         ("power_icons_atlas_shin_getter", (384, 256, 64, 64),
          "ac1ed35fadcfe422d59e745468e55a02d63a6601d0b2903d2b367a3f9545d2ad", "power_atlas.sprites/s_g_p_divine_getter"),
         ("power_atlas_shin_getter", (1536, 1024, 256, 256),
