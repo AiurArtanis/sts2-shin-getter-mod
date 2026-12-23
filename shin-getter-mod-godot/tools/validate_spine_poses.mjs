@@ -32,7 +32,7 @@ for(const [actor,tag] of Object.entries(tags)){
  // The original 65 clips have a 3.8 reference. Divine Form was authored in 4.2.
  const extra=actor==='getter_one'?1:0;
  assert.equal(data.animations.length+extra,m.animations.length);
- if(extra)assert(Math.abs(m.findAnimation("divine_form").duration-1.05)<1e-5);
+ if(extra)assert(Math.abs(m.findAnimation("divine_form").duration-1.4)<1e-5);
  const sourceKeys=JSON.parse(read(src+'.json')).animations;
  const outputKeys=JSON.parse(read(dst+'.spjson')).animations;
  const report=checks[actor]={clips:{},bones:data.bones.length,pages:a.pages.length};

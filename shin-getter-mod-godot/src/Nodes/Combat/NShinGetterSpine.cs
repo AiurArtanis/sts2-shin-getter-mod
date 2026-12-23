@@ -29,6 +29,14 @@ internal sealed partial class NShinGetterSpine : Node2D
     private AnimatedSprite2D _host = null!;
     private string _actorName = "";
     private Node2D? _rig;
+    private ShaderMaterial? _wingMaterial;
+    private readonly List<Node2D> _wingSlots = new();
+    // block draws the far fold separately, fusion/separation swap both wings.
+    private static readonly string[] WingSlots =
+    {
+        "wing_far", "wing_near", "rise_wing_far", "rise_wing_near",
+        "art065_fold", "art012_fold_near", "art012_fold_far"
+    };
     private Resource? _data;
     private GodotObject? _state;
     private GodotObject? _entry;
@@ -99,9 +107,50 @@ internal sealed partial class NShinGetterSpine : Node2D
     internal static void SetDivineMaterial(AnimatedSprite2D sprite, ShaderMaterial? material)
     {
         sprite.Material = material;
-        if (sprite.GetNodeOrNull<NShinGetterSpine>(DriverName)?._rig is { } rig)
-            rig.Set("normal_material", material == null ? default(Variant) : material);
+        sprite.GetNodeOrNull<NShinGetterSpine>(DriverName)?.BindDivineMaterial(material);
     }
+
+    // The wing slots swap attachments during dash and flash_cross. As in the
+    // game's Ironclad SlashVfxSlot, the override belongs to the slot, not its UV.
+    private void BindDivineMaterial(ShaderMaterial? material)
+    {
+        if (_rig is not { } rig) return;
+        rig.Set("normal_material", material == null ? default(Variant) : material);
+        foreach (var slot in _wingSlots)
+        {
+            if (!IsInstanceValid(slot)) continue;
+            slot.Set("normal_material", default(Variant));
+            slot.QueueFree();
+        }
+        _wingSlots.Clear();
+        _wingMaterial = null;
+        if (material == null || !ClassDB.ClassExists("SpineSlotNode")) return;
+        _wingMaterial = (ShaderMaterial)material.Duplicate();
+        _wingMaterial.SetShaderParameter("wing", true);
+        foreach (var name in WingSlots)
+        {
+            var slot = (Node2D)ClassDB.Instantiate("SpineSlotNode").AsGodotObject();
+            slot.Set("slot_name", name);
+            slot.Set("normal_material", _wingMaterial);
+            rig.AddChild(slot);
+            _wingSlots.Add(slot);
+        }
+    }
+
+    internal static void UpdateDivineCoating(AnimatedSprite2D host, ShaderMaterial body, float progress)
+    {
+        if (!IsInstanceValid(host) || host.Material != body) return;
+        void Apply(ShaderMaterial coating)
+        {
+            coating.SetShaderParameter("center_y", host.GlobalPosition.Y);
+            coating.SetShaderParameter("height", Mathf.Abs(host.GlobalScale.Y) * 610f);
+            coating.SetShaderParameter("progress", progress);
+        }
+        Apply(body);
+        if (host.GetNodeOrNull<NShinGetterSpine>(DriverName)?._wingMaterial is { } wings) Apply(wings);
+    }
+
+    internal Node2D? DivineRig => _showing && _clip == "divine_form" ? _rig : null;
 
     private bool ReadyRig()
     {
@@ -126,7 +175,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             _rig.Call("set_skeleton_data_res", _data);
             AddChild(_rig);
             if (_host.Material is ShaderMaterial coating && coating.Shader?.ResourcePath == NShinGetterStaticVisuals.DivineShader)
-                _rig.Set("normal_material", coating);
+                BindDivineMaterial(coating);
             _state = _rig.Call("get_animation_state").AsGodotObject()
                 ?? throw new InvalidOperationException("No Spine animation state");
             return true;
