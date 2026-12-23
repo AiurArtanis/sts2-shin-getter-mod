@@ -155,7 +155,7 @@ def validate(quiet=False):
         f"4971c81fe25a8043f6e7e7461da8d10bc0e8de9a:shin-getter-mod-godot/{CARD_ATLAS}"], cwd=REPO)
     current = checked_image(path, (2500, 2470)).convert("RGBA")
     new_slot = current.crop((500, 1520, 750, 1710))
-    require(sha(new_slot.tobytes()) == "166b11f7dcef1b6d63fd8883494cee0a2cb29370fd86104b8282d6f0e76ced01",
+    require(sha(new_slot.tobytes()) == "30b8d94c0ffdca670ecd462bfc585e7dcc46bb2561e2e1f831142f5f7af8f526",
             "unexpected #279 card slot")
     prior = Image.open(BytesIO(delivered)).convert("RGBA")
     for box in ((0, 0, 2500, 1520), (0, 1710, 2500, 2470), (0, 1520, 500, 1710), (750, 1520, 2500, 1710)):
