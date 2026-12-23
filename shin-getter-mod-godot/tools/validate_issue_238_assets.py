@@ -156,7 +156,7 @@ def validate(quiet=False):
     require(sha(delivered) == atlas["sha256"], "card atlas receipt mismatch")
     current = checked_image(path, (2500, 2470)).convert("RGBA")
     new_slot = current.crop((500, 1520, 750, 1710))
-    require(sha(new_slot.tobytes()) == "c5ec2f0ae9790d57074fe36f3cae0d5f36bff45aac5b8de8336538407e46fdd4",
+    require(sha(new_slot.tobytes()) == "576a5add8278a1124a14ca6fbdcb3ef561cf331447669a90b1834a66f20a0fd2",
             "unexpected #279 card slot")
     prior = Image.open(BytesIO(delivered)).convert("RGBA")
     current.paste(prior.crop((500, 1520, 750, 1710)), (500, 1520))
