@@ -27,6 +27,7 @@ void fragment() {
         mask = (1.0 - smoothstep(0.35, 0.68, min(c.r, min(c.g,c.b)))) * smoothstep(0.024, 0.095, peak);
         paint = vec3(0.44 + 0.55*tone, 0.010 + 0.105*tone*tone, 0.028 + 0.018*tone);
         if (red > 0.22) paint = c;
+        paint *= 0.89;
     } else {
         float denom = max(c.r, 0.001);
         mask = smoothstep(0.008, 0.085, red)
@@ -36,12 +37,12 @@ void fragment() {
         paint = vec3(shade) + vec3(0.043, 0.285, 0.735)*(c.r-shade)
             + vec3(0.07, 0.095, 0.10)*red*smoothstep(0.76,1.0,c.r);
     }
-    float t = 1.4 * progress;
+    float t = 2.6 * progress;
     float y = clamp(elevation, 0.0, 1.0);
-    float front = wing ? t - 0.54 + 0.046*y : t - 0.55 + 0.142*y;
+    float front = wing ? t - 1.64 + 0.046*y : t - 1.65 + 0.142*y;
     float power = (1.0 - smoothstep(0.0, 0.105, abs(front))) * (0.30 + 0.70*peak);
-    float flash = 1.0 - smoothstep(0.0, 0.046, abs(t-0.50));
+    float flash = 1.0 - smoothstep(0.0, 0.032, abs(t-1.60));
     vec3 hull = mix(c, paint, mask * smoothstep(-0.045, 0.045, front))
-        + vec3(0.04, 0.93, 0.58)*power + vec3(0.52,0.88,0.76)*flash;
+        + vec3(0.04, 0.76, 0.47)*power + vec3(0.29,0.50,0.43)*flash;
     COLOR = vec4(min(hull, vec3(1.0)), pixel.a) * tint;
 }

@@ -57,18 +57,23 @@ def spine():
     assert '("SGC_DivineForm", "GetterOne") => "divine_form"' in driver
     visual = read("src/Nodes/Combat/NShinGetterStaticVisuals.Divine.cs")
     assert 'TryPlayCardAction(creature, "Cast", "SGC_DivineForm")' in visual
-    assert 'const float seconds = 1.4f;' in visual and 'CustomScaledWait(seconds, seconds)' in visual
+    assert 'const float seconds = 2.6f;' in visual and 'CustomScaledWait(seconds, seconds)' in visual
     assert 'tween.Kill()' in visual and 'UpdateDivineCoating(actor, coating, 1f)' in visual
     assert '(host.Frame + host.FrameProgress) / frames' in visual
-    assert all(max(k.get("time", 0) for track in b.values() for k in track) == 1.4
+    assert all(max(k.get("time", 0) for track in b.values() for k in track) == 2.6
                for b in clip["bones"].values())
     assert {"fx_eye", "fx_chest", "shoulder_near", "shoulder_far", "forearm_near", "forearm_far",
             "fx_near", "fx_far"} <= {b["name"] for b in rig["bones"]}
     assert 'At("fx_eye")' in visual and 'At("fx_chest")' in visual
     assert 'Arm("near", -1f)' in visual and 'Arm("far", 1f)' in visual
     assert "Random." not in visual and "Rng." not in visual
+    assert 'DrawDivineCharge(layer, glow, At("fx_chest").Origin, t);' in visual
+    assert "streams = 32, sparks = 68" in visual and "distance * (1f - k * k)" in visual
+    assert "1f - 0.68f * pinch" in visual and "Pulse(1.52f, 1.605f, 1.74f)" in visual
     shader = read("shaders/shin_getter_divine.gdshader")
-    assert "uniform bool wing = false;" in shader and "if (wing)" in shader and "1.4 * progress" in shader
+    assert "uniform bool wing = false;" in shader and "if (wing)" in shader and "2.6 * progress" in shader
+    assert "paint *= 0.89;" in shader.split("if (wing)", 1)[1].split("} else", 1)[0]
+    assert "abs(t-1.60)" in shader and "t - 1.64" in shader
     for param in ("progress", "height", "center_y", "wing"):
         assert f'SetShaderParameter("{param}"' in driver
     assert 'ClassDB.Instantiate("SpineSlotNode")' in driver and 'slot.Set("slot_name", name)' in driver

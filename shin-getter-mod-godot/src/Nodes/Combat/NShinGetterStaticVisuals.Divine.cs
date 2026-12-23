@@ -44,7 +44,7 @@ public static partial class NShinGetterStaticVisuals
 
             // Use the actor's actual animation phase for all cues. A missing
             // Spine extension can still run the armor pass on the old sprite.
-            const float seconds = 1.4f;
+            const float seconds = 2.6f;
             NShinGetterSpine.UpdateDivineCoating(host, coating, 0f);
             var driver = NShinGetterSpine.Attach(host);
             if (driver != null && NShinGetterSpine.Prepare(host, "divine_form") != null)
@@ -118,9 +118,9 @@ public static partial class NShinGetterStaticVisuals
 
         if (glow == null)
         {
-            if (t <= 0.45f || t >= 0.72f) return;
+            if (t <= 1.55f || t >= 1.82f) return;
             Vector2 center = At("fx_chest").Origin;
-            float u = Unit((t - 0.45f) / 0.27f);
+            float u = Unit((t - 1.55f) / 0.27f);
             float intensity = Unit(u * 5f) * Unit((1f - u) * 1.6f);
             for (int i = 0; i < 22; i++)
             {
@@ -148,14 +148,9 @@ public static partial class NShinGetterStaticVisuals
             Flare(face.Origin, 54f, 8f, eye, face.Rotation);
             Flare(face.Origin, 14f, 16f, eye);
         }
-        float heart = Pulse(0.37f, 0.50f, 0.64f);
-        if (heart > 0f)
-        {
-            Vector2 chest = At("fx_chest").Origin;
-            Flare(chest, 83f, 83f, heart);
-            Flare(chest, 144f, 6f, heart * heart);
-        }
-        float arc = Pulse(0.42f, 0.49f, 0.62f);
+        if (t >= 0.18f && t < 1.79f)
+            DrawDivineCharge(layer, glow, At("fx_chest").Origin, t);
+        float arc = Pulse(1.52f, 1.605f, 1.74f);
         if (arc <= 0f) return;
         // Refresh the same six short discharges at 30 Hz, independent of run RNG.
         uint seed = 191u + (uint)(t * 30f);
@@ -180,6 +175,75 @@ public static partial class NShinGetterStaticVisuals
         }
         Arm("near", -1f);
         Arm("far", 1f);
+    }
+
+    // Each ray has a fixed arrival time and accelerates into the moving chest.
+    // Reconstruct the whole field from the current pose, even after a frame skip.
+    private static void DrawDivineCharge(Node2D layer, Texture2D glow, Vector2 chest, float t)
+    {
+        static float Unit(float x) => Mathf.Clamp(x, 0f, 1f);
+        void Flare(Vector2 p, float x, float y, float opacity)
+        {
+            if (opacity <= 0f) return;
+            layer.DrawTextureRect(glow, new Rect2(p.X - x, p.Y - y, 2f * x, 2f * y),
+                false, new Color(Colors.White, Unit(opacity)));
+        }
+
+        float power = Unit((t - 0.22f) / 1.14f);
+        float pinch = Unit((t - 1.36f) / 0.165f);
+        float blast = Unit((t - 1.525f) / 0.075f) * Unit((1.79f - t) / 0.19f);
+        const int streams = 32, sparks = 68;
+        for (int i = 0; i < streams + sparks; i++)
+        {
+            bool spark = i >= streams;
+            float u = spark ? (i - streams) / (sparks - 1f) : i / (streams - 1f);
+            float end = 0.68f + 0.845f * (1f - Mathf.Pow(1f - u, 1.46f));
+            float life = 0.50f - 0.205f * u + i * 43 % 11 * 0.009f;
+            float phase = 1f + (t - end) / life;
+            if (phase <= 0f || phase >= 1f) continue;
+            float angle = i * 2.3999632f + 0.22f * Mathf.Sin(i * 7.1f);
+            float bend = (i * 19 % 17 - 8) * 0.061f;
+            float distance = 262f + i * 73 % 174;
+            Vector2 Point(float k)
+            {
+                Vector2 dir = Vector2.FromAngle(angle + bend * k);
+                return chest + new Vector2(dir.X, 0.74f * dir.Y) * (distance * (1f - k * k));
+            }
+
+            float light = Unit(phase * 6f) * Unit((1f - phase) * 12f) * (0.62f + 0.38f * power);
+            Vector2 head = Point(phase);
+            if (spark)
+            {
+                float size = 3f + i % 5;
+                Flare(head, size, size, 0.94f * light);
+                if (i % 4 == 0) Flare(head, size * 1.9f, 1.5f, light);
+                continue;
+            }
+            float width = 1.65f + 0.42f * (i % 5);
+            Vector2 start = head;
+            for (int k = 1; k <= 6; k++)
+            {
+                float age = Mathf.Max(0f, phase - k * (0.036f + 0.004f * (i % 4)));
+                Vector2 next = Point(age);
+                float fade = (7f - k) / 6f;
+                Color core = k <= 2 ? new Color(0.835f, 1f, 0.941f) : new Color(0.204f, 1f, 0.714f);
+                layer.DrawLine(start, next, new Color(0f, 1f, 0.596f, 0.32f * fade * light), width * fade * 3.5f, true);
+                layer.DrawLine(start, next, new Color(core, fade * light), width * fade, true);
+                if (age == 0f) break;
+                start = next;
+            }
+            Flare(head, width * 5f, width * 5f, light);
+        }
+
+        // Compress the bright core before the armor changes, then vent outward.
+        float heat = power * (0.9f + 0.1f * Mathf.Sin(17f * t + 5f * t * t)) * Unit((1.59f - t) / 0.065f);
+        float radius = (14f + 54f * power) * (1f - 0.68f * pinch);
+        Flare(chest, radius * 1.58f, radius * 1.58f, 0.64f * heat);
+        Flare(chest, radius, radius, heat * (0.8f + 0.48f * pinch));
+        Flare(chest, radius * 0.4f, radius * 0.4f, heat);
+        Flare(chest, radius * 1.65f, 3f + power * 2f, heat * power);
+        Flare(chest, 80f, 80f, blast);
+        Flare(chest, 144f, 6f, blast * blast);
     }
 
     internal static void ClearDivineForm(Creature owner)
