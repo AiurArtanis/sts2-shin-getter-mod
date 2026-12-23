@@ -26,6 +26,8 @@ def checks(card, power):
     assert "BeforeHandDraw(" in card and "player == Owner ? CheckThreshold(choiceContext)" in card
     assert "delta < 0 && creature == Owner.Creature" in card and "AfterCardDrawn(" in card
     assert "oldPileType == PileType.Play && card.Owner == Owner" in card
+    assert "oldPileType == PileType.None && ReferenceEquals(card, _pendingSource)" in card
+    assert "_pendingSource = cardPlay.Card;" in card and card.count("_pendingSource = null;") == 2
     assert "!CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)" in card
     assert "cardPlay.PlayIndex + 1 != cardPlay.PlayCount" in card and "_autoPlaying || !Eligible" in card
     assert "AfterPotionUsed(" in card and "potion.Owner == Owner" in card
@@ -83,7 +85,8 @@ def main():
     card = read("src/Models/Cards/SGC_DivineForm.cs")
     power = read("src/Models/Powers/SGP_DivineGetter.cs")
     checks(card, power)
-    for token in ("PileType.Hand", "PileType.Draw", "PileType.Discard", "BeforeHandDraw(", "InPlayablePile &&",
+    for token in ("_pendingSource = cardPlay.Card;", "ReferenceEquals(card, _pendingSource)", "_pendingSource = null;",
+                  "PileType.Hand", "PileType.Draw", "PileType.Discard", "BeforeHandDraw(", "InPlayablePile &&",
                   "CurrentHp * 2L <", "delta < 0", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
                   "potion.Owner == Owner", "i < 2", "UpgradeValueBy(1m)", "PowerStackType.Single",
                   "AfterCardDrawnEarly(", "SGP_GetterRayOverflow.IsGetterCard", "power.Owner != Owner",
@@ -96,6 +99,14 @@ def main():
     common = read("src/Models/Cards/ShinGetterCardBase.cs")
     assert common.count("!CanTransformInCombat(player)") == 2
     assert "&& !player.Creature.HasPower<SGP_DivineGetter>()" in common
+    frame = read("src/Patches/ShinGetterCardFramePatch.cs")
+    assert "PendingTransitionForm" not in frame and "Dictionary<Creature, Stack<PendingFrameForm?>>" in frame
+    assert frame.index("TryGetCombatOwnerCreature(model") < frame.index("PendingForms.TryGetValue(creature,")
+    end = frame.split("void EndFormTransitionAndRefresh(Creature owner)", 1)[1]
+    assert end.index("stack.Pop()") < end.index("PendingForms.Remove(owner)") < end.index("RefreshVisibleCardsCore()")
+    for source in (card, common, read("src/Models/Cards/SGC_ShinForm.cs")):
+        assert "EndFormTransitionAndRefresh(creature)" in source
+    assert read("src/Patches/ShinGetterPowerUiPatch.cs").count("IsFormTransitionActive(power.Owner)") == 2
     for name in ("Cards/SGC_ShinForm", "Cards/SGC_GetterLanding", "Powers/SGP_TripleUnity", "Powers/SGP_EvolutionEngine"):
         assert "HasPower<SGP_DivineGetter>()" in read("src/Models/" + name + ".cs")
     for locale in ("zhs", "eng", "jpn"):
@@ -124,7 +135,7 @@ def main():
     assert 'new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm"' in voice
     assert 'TryPlayLine(player, LinesByCode["076"]' in voice and "await ShinGetterVoiceService.PlayDivineTransform" in card
     assets()
-    print("#279 PASS: source, 19 rejected mutations, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
+    print("#279 PASS: source, 22 rejected mutations, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
 
 
 if __name__ == "__main__":

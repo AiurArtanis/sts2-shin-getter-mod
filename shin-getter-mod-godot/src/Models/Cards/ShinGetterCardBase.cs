@@ -717,7 +717,7 @@ public abstract class ShinGetterCardBase : CardModel
             return;
         }
 
-        ShinGetterCardFramePatch.BeginFormTransition(next);
+        ShinGetterCardFramePatch.BeginFormTransition(creature, next);
         Task transformVoiceTask = Task.CompletedTask;
         try
         {
@@ -748,7 +748,7 @@ public abstract class ShinGetterCardBase : CardModel
         }
         finally
         {
-            ShinGetterCardFramePatch.EndFormTransitionAndRefresh();
+            ShinGetterCardFramePatch.EndFormTransitionAndRefresh(creature);
         }
 
         await NotifyTransform(creature);

@@ -77,7 +77,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
 
         await NShinGetterStaticVisuals.PlayShinFormTransformVfx(creature);
 
-        ShinGetterCardFramePatch.BeginFormTransitionToShinDragon();
+        ShinGetterCardFramePatch.BeginFormTransitionToShinDragon(creature);
         try
         {
             // 移除当前所有形态
@@ -97,7 +97,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
         }
         finally
         {
-            ShinGetterCardFramePatch.EndFormTransitionAndRefresh();
+            ShinGetterCardFramePatch.EndFormTransitionAndRefresh(creature);
         }
     }
 

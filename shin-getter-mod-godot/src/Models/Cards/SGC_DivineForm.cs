@@ -25,6 +25,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[] { new PowerVar<BufferPower>(1m) };
 
     private bool _pending;
+    private CardModel? _pendingSource;
     private bool _autoPlaying;
 
     private bool InPlayablePile => Pile?.Type is PileType.Hand or PileType.Draw or PileType.Discard;
@@ -47,7 +48,10 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         {
             // Normal cards (including powers removed from combat) leave Play
             // only after every replay, late hook and EndCardOrPotionEffect.
-            if (_pending && oldPileType == PileType.Play && card.Owner == Owner
+            // GiveToAnotherPlayer (The Ball) silently detaches before Add:
+            // the last notification then has old pile None and the new owner.
+            if (_pending && ((oldPileType == PileType.Play && card.Owner == Owner)
+                    || (oldPileType == PileType.None && ReferenceEquals(card, _pendingSource)))
                 && !CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner))
                 return TryAutoPlay(new BlockingPlayerChoiceContext());
             return Task.CompletedTask;
@@ -55,6 +59,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         if (!InPlayablePile)
         {
             _pending = false;
+            _pendingSource = null;
             return Task.CompletedTask;
         }
         // Preserve a pending trigger through discards, draws and reshuffles.
@@ -82,10 +87,15 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
 
     public override Task AfterCardPlayedLate(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        // A card that moved itself during OnPlay has no later Play exit.
         if (!_pending || cardPlay.Player != Owner || cardPlay.PlayIndex + 1 != cardPlay.PlayCount
-            || PileType.Play.GetPile(Owner).Cards.Any())
+            || PileType.Play.GetPile(Owner).Cards.Any(c => c != cardPlay.Card))
             return Task.CompletedTask;
+        if (cardPlay.Card.Pile?.Type == PileType.Play)
+        {
+            _pendingSource = cardPlay.Card;
+            return Task.CompletedTask;
+        }
+        // A card that moved itself during OnPlay has no later Play exit.
         return TryAutoPlay(choiceContext);
     }
 
@@ -96,6 +106,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
     private async Task TryAutoPlay(PlayerChoiceContext context)
     {
         _pending = false;
+        _pendingSource = null;
         if (_autoPlaying || !Eligible) return;
         _autoPlaying = true;
         try { await CardCmd.AutoPlay(context, this, null); }
@@ -132,7 +143,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         if (creature.IsDead || CombatManager.Instance.IsOverOrEnding || creature.HasPower<SGP_Seal>()
             || creature.HasPower<SGP_DivineGetter>()) return;
 
-        ShinGetterCardFramePatch.BeginFormTransition(ShinGetterForm.Getter1);
+        ShinGetterCardFramePatch.BeginFormTransition(creature, ShinGetterForm.Getter1);
         try
         {
             if (creature.GetPower<SGP_ShinForm>() is { } dragon) await PowerCmd.Remove(dragon);
@@ -141,7 +152,7 @@ public sealed class SGC_DivineForm : ShinGetterEventCardBase
         }
         finally
         {
-            ShinGetterCardFramePatch.EndFormTransitionAndRefresh();
+            ShinGetterCardFramePatch.EndFormTransitionAndRefresh(creature);
         }
     }
 

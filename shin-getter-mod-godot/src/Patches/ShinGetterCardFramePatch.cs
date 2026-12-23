@@ -29,11 +29,13 @@ internal static class ShinGetterCardFramePatch
     private static readonly ConditionalWeakTable<NCard, FrameTintState> TintStates = new();
     private static readonly AccessTools.FieldRef<NCard, TextureRect> FrameRef =
         AccessTools.FieldRefAccess<NCard, TextureRect>("_frame");
-    private static int _formTransitionDepth;
-    private static PendingFrameForm? PendingTransitionForm;
+    // The whole room can be redrawn while another player is transforming.
+    // Keep transient colors keyed by the actual owner, including nested changes.
+    private static readonly Dictionary<Creature, Stack<PendingFrameForm?>> PendingForms =
+        new(ReferenceEqualityComparer.Instance);
     private static int DefaultTintOverrideDepth;
 
-    internal static bool IsFormTransitionActive => _formTransitionDepth > 0;
+    internal static bool IsFormTransitionActive(Creature? owner) => owner != null && PendingForms.ContainsKey(owner);
 
     private enum PendingFrameForm
     {
@@ -81,45 +83,40 @@ internal static class ShinGetterCardFramePatch
 
     public static void RefreshVisibleCards()
     {
-        if (_formTransitionDepth > 0)
+        if (PendingForms.Count > 0)
             return;
 
         RefreshVisibleCardsCore();
     }
 
-    public static void BeginFormTransition()
+    private static void PushForm(Creature owner, PendingFrameForm? form)
     {
-        _formTransitionDepth++;
+        if (!PendingForms.TryGetValue(owner, out var stack))
+            PendingForms.Add(owner, stack = new Stack<PendingFrameForm?>());
+        stack.Push(form);
     }
 
-    public static void BeginFormTransition(ShinGetterForm targetForm)
+    public static void BeginFormTransition(Creature owner, ShinGetterForm targetForm)
     {
-        _formTransitionDepth++;
-        PendingTransitionForm = targetForm switch
+        PushForm(owner, targetForm switch
         {
             ShinGetterForm.Getter1 => PendingFrameForm.Getter1,
             ShinGetterForm.Getter2 => PendingFrameForm.Getter2,
             ShinGetterForm.Getter3 => PendingFrameForm.Getter3,
             _ => null,
-        };
+        });
     }
 
-    public static void BeginFormTransitionToShinDragon()
-    {
-        _formTransitionDepth++;
-        PendingTransitionForm = PendingFrameForm.ShinDragon;
-    }
+    public static void BeginFormTransitionToShinDragon(Creature owner) =>
+        PushForm(owner, PendingFrameForm.ShinDragon);
 
-    public static void EndFormTransitionAndRefresh()
+    public static void EndFormTransitionAndRefresh(Creature owner)
     {
-        if (_formTransitionDepth > 0)
-            _formTransitionDepth--;
-
-        if (_formTransitionDepth == 0)
-        {
-            RefreshVisibleCardsCore();
-            PendingTransitionForm = null;
-        }
+        if (!PendingForms.TryGetValue(owner, out var stack)) return;
+        stack.Pop();
+        if (stack.Count != 0) return;
+        PendingForms.Remove(owner);
+        RefreshVisibleCardsCore();
     }
 
     public static void BeginDefaultTintOverride()
@@ -239,11 +236,11 @@ internal static class ShinGetterCardFramePatch
         if (DefaultTintOverrideDepth > 0)
             return DefaultGetterRayTarget();
 
-        if (PendingTransitionForm is { } pendingForm)
-            return TargetForPendingForm(pendingForm);
-
         if (!TryGetCombatOwnerCreature(model, out Creature creature))
             return DefaultGetterRayTarget();
+
+        if (PendingForms.TryGetValue(creature, out var forms) && forms.Peek() is { } pendingForm)
+            return TargetForPendingForm(pendingForm);
 
         if (creature.GetPower<SGP_ShinForm>() != null)
             return DefaultGetterRayTarget();
