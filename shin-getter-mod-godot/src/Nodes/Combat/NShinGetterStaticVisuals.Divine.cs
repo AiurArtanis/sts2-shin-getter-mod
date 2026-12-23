@@ -29,6 +29,7 @@ public static partial class NShinGetterStaticVisuals
 
         Node2D? aura = null;
         ShaderMaterial? coating = null;
+        Tween? tween = null;
         try
         {
             if (!TryGetFormSprites(creature, out var visuals, out var sprites)
@@ -45,10 +46,23 @@ public static partial class NShinGetterStaticVisuals
             // Child of the original sprite, never a separate animated actor.
             const float seconds = 1.05f;
             coating.SetShaderParameter("progress", 0f);
+            // The one-shot inherits the regular Spine playback clock, death
+            // interruption and return to idle. Missing rigs keep the sprite FX.
+            if (NShinGetterSpine.Prepare(host, "divine_form") != null)
+            {
+                NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(host, 1f);
+                TryPlayCardAction(creature, "Cast", "SGC_DivineForm");
+            }
             aura = new Node2D { Name = "DivineAura" };
             host.AddChild(aura);
-            var tween = aura.CreateTween().SetParallel();
-            tween.TweenProperty(coating, "shader_parameter/progress", 1f, seconds);
+            tween = aura.CreateTween().SetParallel();
+            tween.TweenMethod(Callable.From<float>(progress =>
+            {
+                if (!GodotObject.IsInstanceValid(host) || !GodotObject.IsInstanceValid(coating)) return;
+                coating.SetShaderParameter("center_y", host.GlobalPosition.Y);
+                coating.SetShaderParameter("height", Mathf.Abs(host.GlobalScale.Y) * 610f);
+                coating.SetShaderParameter("progress", progress);
+            }), 0f, 1f, seconds);
             for (int i = 0; i < 2; i++)
             {
                 var ring = new Line2D
@@ -65,7 +79,7 @@ public static partial class NShinGetterStaticVisuals
                 float delay = 0.16f + i * 0.06f;
                 tween.TweenProperty(ring, "position:y", -310f, 0.66f).SetDelay(delay);
                 tween.TweenProperty(ring, "modulate", Colors.White, 0.13f).SetDelay(delay);
-                tween.TweenProperty(ring, "modulate", Colors.Transparent, 0.19f).SetDelay(delay + 0.47f);
+                tween.TweenProperty(ring, "modulate", Colors.Transparent, 0.19f).From(Colors.White).SetDelay(delay + 0.47f);
             }
             await Cmd.CustomScaledWait(seconds, seconds);
         }
@@ -75,6 +89,7 @@ public static partial class NShinGetterStaticVisuals
         }
         finally
         {
+            if (GodotObject.IsInstanceValid(tween) && tween.IsValid()) tween.Kill();
             if (GodotObject.IsInstanceValid(aura)) aura.QueueFree();
             if (GodotObject.IsInstanceValid(coating)) coating.SetShaderParameter("progress", 1f);
         }

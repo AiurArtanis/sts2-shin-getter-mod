@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RIGS = ROOT / "animations/combat/shin_getter"
 SHARED = "attack block cast combo_attack dash death getter_beam idle".split()
 PER_FORM = {
-    "getter_one": "flash_cross getter_tomahawk star_slash star_slash_combat stoner_sunshine",
+    "getter_one": "flash_cross getter_tomahawk star_slash star_slash_combat stoner_sunshine divine_form",
     "getter_two": "claw_slash drill_missile plasma_drill_hurricane",
     "getter_three": "daisetsuzan grapple missile_storm shoulder_missile",
     "shin_getter_dragon": ("cyclone dash_v2 drill_attack drill_missile flash_cross getter_tomahawk "
@@ -101,7 +101,7 @@ def main():
             except AssertionError:
                 continue
             raise AssertionError("Accepted invalid " + remove)
-    assert clips == 65 and pages == len(uids) == 47
+    assert clips == 66 and pages == len(uids) == 47
     combat = ROOT / "src/Nodes/Combat"
     driver = (combat / "NShinGetterSpine.cs").read_text(encoding="utf-8")
     assert "DamageCmd" not in driver and "Rng." not in driver and "RestorePixels();" in driver
@@ -135,7 +135,7 @@ def main():
         except AssertionError:
             continue
         raise AssertionError("Accepted mutation " + token)
-    print("issue#313 PASS: 4 rigs, 65 clips, 47 pages, 16 resource and 12 review mutations rejected. Static only.")
+    print("issue#313 PASS: 4 rigs, 66 clips including Divine Form, 47 pages, 16 resource and 12 review mutations rejected. Static only.")
 
 
 if __name__ == "__main__":

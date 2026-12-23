@@ -153,14 +153,15 @@ def validate(quiet=False):
     # slot after that release, and has its own independent pixel check.
     delivered = subprocess.check_output(["git", "show",
         f"4971c81fe25a8043f6e7e7461da8d10bc0e8de9a:shin-getter-mod-godot/{CARD_ATLAS}"], cwd=REPO)
-    require(sha(delivered) == atlas["sha256"], "card atlas receipt mismatch")
     current = checked_image(path, (2500, 2470)).convert("RGBA")
     new_slot = current.crop((500, 1520, 750, 1710))
-    require(sha(new_slot.tobytes()) == "576a5add8278a1124a14ca6fbdcb3ef561cf331447669a90b1834a66f20a0fd2",
+    require(sha(new_slot.tobytes()) == "fca654a79ba0416ae7aa628128815a4e2b6979a2d3081817d18038a2b720a5ad",
             "unexpected #279 card slot")
     prior = Image.open(BytesIO(delivered)).convert("RGBA")
-    current.paste(prior.crop((500, 1520, 750, 1710)), (500, 1520))
-    require(current.tobytes() == prior.tobytes(), "changes outside #279 slot")
+    for box in ((0, 0, 2500, 1520), (0, 1710, 2500, 2470), (0, 1520, 500, 1710), (750, 1520, 2500, 1710)):
+        require(current.crop(box).tobytes() == prior.crop(box).tobytes(), "RGBA atlas pixels changed outside #279 slot")
+    require(sha(delivered) == atlas["sha256"], "card atlas receipt mismatch")
+    current = prior
     baseline = baseline_bytes()
     require(sha(baseline) == BASELINE_SHA256, "wrong immutable card atlas baseline")
     original = Image.open(BytesIO(baseline)).convert("RGBA")

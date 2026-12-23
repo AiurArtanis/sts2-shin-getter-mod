@@ -44,11 +44,30 @@ def checks(card, power):
     assert "Apply<StrengthPower>(choiceContext, Owner, amount, Owner, cardSource)" in power
 
 
+def spine():
+    path = "animations/combat/shin_getter/getter_one/getter_one.spjson"
+    base = json.loads(subprocess.check_output(["git", "show", f"{BASE}:shin-getter-mod-godot/{path}"], cwd=ROOT))
+    rig = json.loads(read(path))
+    assert list(rig["animations"]) == [*base["animations"], "divine_form"]
+    clip = rig["animations"].pop("divine_form")
+    assert rig == base and len(rig["bones"]) == 350
+    assert clip == json.loads(read("../art_sources/characters/shin_getter/forms/getter_one_divine_form/divine_form.json"))
+    assert clip["bones"] and "events" not in clip
+    assert '("SGC_DivineForm", "GetterOne") => "divine_form"' in read("src/Nodes/Combat/NShinGetterSpine.cs")
+    visual = read("src/Nodes/Combat/NShinGetterStaticVisuals.Divine.cs")
+    assert 'TryPlayCardAction(creature, "Cast", "SGC_DivineForm")' in visual
+    assert 'const float seconds = 1.05f;' in visual and 'CustomScaledWait(seconds, seconds)' in visual
+    assert 'tween.Kill()' in visual and 'coating.SetShaderParameter("progress", 1f)' in visual
+    shader = read("shaders/shin_getter_divine.gdshader")
+    for param in ("progress", "height", "center_y"):
+        assert "uniform float " + param in shader and f'SetShaderParameter("{param}"' in visual
+
+
 def assets():
     gate = read("tools/validate-mod-resources.gd")
     for path, size, sha in (
         ("packed/card_portraits/shin_getter/s_g_c_divine_form", (1000, 760),
-         "c3650fac25345487dc2c7cd826c0187eaabb00d52486b914efaf9e238d5c65ff"),
+         "df7d3f6d58f1fabb19a4f43e737d6174a46899ee29c35494b2c00d327595ac95"),
         ("powers/s_g_p_divine_getter", (256, 256),
          "428f26216c3dfc9970cd0f6ef2c9f4e11d1cf3481513766fecd111bc94e4c2a1"),
     ):
@@ -59,7 +78,7 @@ def assets():
             assert image.size == size
     for atlas, rect, slot_sha, sprite in (
         ("card_atlas_shin_getter_01", (500, 1520, 250, 190),
-         "576a5add8278a1124a14ca6fbdcb3ef561cf331447669a90b1834a66f20a0fd2", "card_atlas.sprites/shin_getter/s_g_c_divine_form"),
+         "fca654a79ba0416ae7aa628128815a4e2b6979a2d3081817d18038a2b720a5ad", "card_atlas.sprites/shin_getter/s_g_c_divine_form"),
         ("power_icons_atlas_shin_getter", (384, 256, 64, 64),
          "ac1ed35fadcfe422d59e745468e55a02d63a6601d0b2903d2b367a3f9545d2ad", "power_atlas.sprites/s_g_p_divine_getter"),
         ("power_atlas_shin_getter", (1536, 1024, 256, 256),
@@ -144,6 +163,7 @@ def main():
     voice = read("src/Audio/ShinGetterVoiceService.cs")
     assert 'new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm"' in voice
     assert 'TryPlayLine(player, LinesByCode["076"]' in voice and "await ShinGetterVoiceService.PlayDivineTransform" in card
+    spine()
     assets()
     print("#279 PASS: source, 26 rejected mutations including death prevention, voice 076, three languages, full images and 3 exact atlas deltas. Static only.")
 

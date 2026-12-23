@@ -242,6 +242,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             ("SGC_PoseidonThunder", "ShinDragon") => "thunder",
             ("SGC_TomahawkFury" or "SGC_ExpansionStrike", _) => "combo_attack",
             ("SGC_ShinForm", "GetterOne" or "GetterTwo" or "GetterThree") => "evolve_dragon",
+            ("SGC_DivineForm", "GetterOne") => "divine_form",
             _ => null
         };
         return clip is null or "cast" or "cyclone" ? clip : Prepare(sprite, clip);
