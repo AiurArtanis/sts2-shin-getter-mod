@@ -21,7 +21,7 @@ public sealed class SGP_GetterRayOverflow : PowerModel
     protected override IEnumerable<DynamicVar> CanonicalVars =>
         System.Array.Empty<DynamicVar>();
 
-    private static bool IsGetterCard(CardModel card) =>
+    internal static bool IsGetterCard(CardModel card) =>
         card.GetType().Name.Contains("Getter", System.StringComparison.Ordinal);
 
     public override bool TryModifyEnergyCostInCombat(CardModel card, decimal originalCost, out decimal modifiedCost)

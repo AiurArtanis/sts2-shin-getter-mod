@@ -140,6 +140,8 @@
   "S_G_C_DESPERATION.description": "[getter_ray]進化[/getter_ray]を{SGP_Evolution:diff()}、[gold]気力[/gold]を{SGP_Ki:diff()}得る。HPを1にし、戦闘終了後に失ったHPを回復する。\n[red]真ゲッター1[/red]：[gold]筋力[/gold]を{StrengthPower:diff()}得る。\n[white]真ゲッター2[/white]：{Energy:energyIcons()}を得て、カードを{Cards:diff()}枚引く。\n[yellow]真ゲッター3[/yellow]：[gold]バッファー[/gold]を{BufferPower:diff()}、[gold]アーティファクト[/gold]を{ArtifactPower:diff()}得る。",
   "S_G_C_STONER_SUNSHINE.title": "ストナーサンシャイン",
   "S_G_C_STONER_SUNSHINE.description": "敵全体に{CalculatedDamage:diff()}ダメージを与え、[gold]衰退[/gold]を{Wane:diff()}付与する。この戦闘で得た[gold]活力[/gold]に等しい追加ダメージを与える。",
+  "S_G_C_DIVINE_FORM.title": "神化形態",
+  "S_G_C_DIVINE_FORM.description": "HPが50%未満のとき、自動でプレイされる。\n[gold]バッファー[/gold]を{BufferPower:diff()}得て、[getter_ray]神ゲッター[/getter_ray]に[gold]変形[/gold]する。",
   "S_G_C_SHIN_FORM.title": "真化形態",
   "S_G_C_SHIN_FORM.description": "[getter_ray]真ゲッタードラゴン[/getter_ray]へ[gold]変形[/gold]し、三つの形態すべてとして扱う。得た[getter_ray]進化[/getter_ray]1につき、コストを1減らす。",
   "S_G_C_RADIATED.title": "放射能",

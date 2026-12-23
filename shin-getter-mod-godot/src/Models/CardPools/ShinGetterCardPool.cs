@@ -103,6 +103,7 @@ public sealed class ShinGetterCardPool : CardPoolModel
 			ModelDb.Card<SGC_DrillMissile>(),
 			ModelDb.Card<SGC_BrokenDrill>(),
 			ModelDb.Card<SGC_Annotations>(),
+			ModelDb.Card<SGC_DivineForm>(),
 		};
 	}
 
@@ -124,6 +125,7 @@ public sealed class ShinGetterCardPool : CardPoolModel
 			and not SGC_TripleCyclone
 			and not SGC_DrillMissile
 			and not SGC_BrokenDrill
-			and not SGC_Annotations);
+			and not SGC_Annotations
+			and not SGC_DivineForm);
 	}
 }

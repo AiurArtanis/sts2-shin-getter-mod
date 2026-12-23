@@ -336,7 +336,7 @@ def save_boundary_negative_contracts(events):
 def content_contracts():
     pool = read("src/Models/CardPools/ShinGetterCardPool.cs")
     validate_registered_cards(pool)
-    contains(read("src/Entry.cs"), "loading success! (82 cards)")
+    contains(read("src/Entry.cs"), "loading success! (83 cards)")
     for model in ISSUE238_CARDS:
         require((ROOT / f"src/Models/Cards/{model}.cs.uid").is_file(), f"missing model UID: {model}")
     changes = read("src/Services/ShinGetterCombatCardChanges.cs")
@@ -541,6 +541,11 @@ def prose_contracts():
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0), None)
     for language in ("zhs", "eng", "jpn"):
         updated = legacy_strings(language)
+        # #316 (including the two previous Mandala rewards) and #318 changed
+        # exactly these six pre-existing cards. Pin their reviewed wording too.
+        reviewed_cards = json.loads(subprocess.check_output([
+            "git", "show", f"4971c81fe25a8043f6e7e7461da8d10bc0e8de9a:shin-getter-mod-godot/ShinGetterMod/localization/{language}/cards.json",
+        ], cwd=ROOT))
         for table in ("events", "cards", "relics", "potions"):
             current = json.loads(read(f"ShinGetterMod/localization/{language}/{table}.json"))
             baseline = json.loads(subprocess.check_output(["git", "show", f"{BASELINE_COMMIT}:shin-getter-mod-godot/ShinGetterMod/localization/{language}/{table}.json"], cwd=ROOT))
@@ -556,6 +561,12 @@ def prose_contracts():
                         "git", "show", f"{overlay}:shin-getter-mod-godot/ShinGetterMod/localization/{language}/{table}.json",
                     ], cwd=ROOT))
                     expected = approved[key]
+                if table == "cards" and key in {
+                    "S_G_C_TOMAHAWK_FURY.description", "S_G_C_BACKUP_PLAN.description",
+                    "S_G_C_LIGER_ASSAULT.description", "S_G_C_POSEIDON_THUNDER.description",
+                    "S_G_C_SUPER_KI.description", "S_G_C_ANTI_EVOLUTION.description",
+                }:
+                    expected = reviewed_cards[key]
                 require(current.get(key) == expected, f"unapproved legacy text/mechanics change: {language}:{key}")
     for tool in ("sync_issue238_localization.py", "sync_issue238_legacy_text.py"):
         subprocess.run([sys.executable, str(ROOT / "tools" / tool), "--check"], check=True)

@@ -260,7 +260,7 @@ internal static class ShinGetterVoiceService
             return Task.CompletedTask;
         ShinGetterVoiceCue? cue = player.Creature.HasPower<SGP_ShinForm>()
             ? ShinGetterVoiceCue.StarSlashDragonPreparation
-            : player.Creature.HasPower<SGP_ShinGetterOne>()
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? ShinGetterVoiceCue.StarSlashOnePreparation : null;
         if (cue is not { } value || !TryPlayOneTime(player, Lines[value])) return Task.CompletedTask;
         VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
@@ -381,7 +381,7 @@ internal static class ShinGetterVoiceService
     {
         ShinGetterVoiceCue? cue = player.Creature.GetPower<SGP_ShinForm>() != null
             ? ShinGetterVoiceCue.OpenGetOne
-            : player.Creature.GetPower<SGP_ShinGetterOne>() != null
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? ShinGetterVoiceCue.OpenGetOne
                 : player.Creature.GetPower<SGP_ShinGetterTwo>() != null
                     ? ShinGetterVoiceCue.OpenGetTwo
@@ -405,7 +405,7 @@ internal static class ShinGetterVoiceService
                 ShinGetterVoiceCue.StonerArrivalUniteHearts,
                 ShinGetterVoiceCue.StonerArrivalUseSunshine,
             }
-            : player.Creature.GetPower<SGP_ShinGetterOne>() != null
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? new[]
                 {
                     ShinGetterVoiceCue.StonerArrivalFeelPower,
@@ -447,6 +447,19 @@ internal static class ShinGetterVoiceService
 
     internal static bool AreLowHpThresholdVoicesSuppressed(Player player) =>
         PlaybackStates.GetOrCreateValue(player).LowHpVoiceSuppressionDepth > 0;
+
+    internal static void PlayDivineTransform(Player player)
+    {
+        // The recording is optional. Do not consume a cue bit or load a missing clip.
+        const string path = AudioRoot + "divine_form.wav";
+        if (NonInteractiveMode.IsActive || !ResourceLoader.Exists(path)) return;
+        var mode = ShinGetterChunibyoConfigService.Current.VoiceMode;
+        var state = PlaybackStates.GetOrCreateValue(player);
+        if (mode == ShinGetterVoiceMode.Silent || (mode == ShinGetterVoiceMode.OncePerCombat && state.DivinePlayed))
+            return;
+        if (TryPlayVoiceAudio(player, path, VoicePlaybackCategory.Card, out _))
+            state.DivinePlayed = true;
+    }
 
     internal static void PlayShinDragonTransform(Player player)
     {
@@ -524,6 +537,7 @@ internal static class ShinGetterVoiceService
             state.HasHandledFirstDamage = false;
             state.HasHandledLowHp50 = false;
             state.HasHandledLowHp25 = false;
+            state.DivinePlayed = false;
             state.LowHpVoiceSuppressionDepth = 0;
             state.CombatStartContext = null;
             state.PendingKillVoiceLines.Clear();
@@ -714,7 +728,7 @@ internal static class ShinGetterVoiceService
     private static ShinGetterVoiceCue[] GetKillVoicePool(Player player)
     {
         if (player.Creature.GetPower<SGP_ShinForm>() != null
-            || player.Creature.GetPower<SGP_ShinGetterOne>() != null)
+            || SGP_DivineGetter.CountsAsOne(player.Creature))
         {
             return RyomaKillPool;
         }
@@ -1250,6 +1264,7 @@ internal static class ShinGetterVoiceService
 
     private sealed class VoicePlaybackState
     {
+        public bool DivinePlayed;
         public AudioStreamPlayer? StarSlashPreparationPlayer;
         public TaskCompletionSource<bool>? StarSlashPreparationDone;
         public NSpeechBubbleVfx? StarSlashPreparationSubtitle;

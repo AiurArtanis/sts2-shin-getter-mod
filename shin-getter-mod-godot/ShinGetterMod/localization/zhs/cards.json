@@ -140,6 +140,8 @@
   "S_G_C_DESPERATION.description": "获得{SGP_Evolution:diff()}层[getter_ray]进化[/getter_ray]、{SGP_Ki:diff()}点[gold]气力[/gold]。生命降至1，战斗结束后回复失去的生命。\n[red]一号机[/red]：获得{StrengthPower:diff()}点[gold]力量[/gold]。\n[white]二号机[/white]：获得{Energy:energyIcons()}、抽{Cards:diff()}张牌。\n[yellow]三号机[/yellow]：获得{BufferPower:diff()}层[gold]缓冲[/gold]、{ArtifactPower:diff()}层[gold]人工制品[/gold]。",
   "S_G_C_STONER_SUNSHINE.title": "烈阳闪光弹",
   "S_G_C_STONER_SUNSHINE.description": "对所有敌人造成{CalculatedDamage:diff()}点伤害，给予{Wane:diff()}层[gold]衰退[/gold]，额外造成本场战斗获得的[gold]活力[/gold]伤害。",
+  "S_G_C_DIVINE_FORM.title": "神化形态",
+  "S_G_C_DIVINE_FORM.description": "生命低于50%时自动打出。\n获得{BufferPower:diff()}层[gold]缓冲[/gold]，[gold]变形[/gold]为[getter_ray]神盖塔[/getter_ray]。",
   "S_G_C_SHIN_FORM.title": "真化形态",
   "S_G_C_SHIN_FORM.description": "[gold]变形[/gold]为[getter_ray]真盖塔龙[/getter_ray]，同时视作三种形态。每获得过1层[getter_ray]进化[/getter_ray]，减少1耗能。",
   "S_G_C_RADIATED.title": "放射能",

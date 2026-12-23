@@ -508,6 +508,8 @@ public static partial class NShinGetterStaticVisuals
             };
             vfxContainer.AddChild(ghost);
             NShinGetterSpine.Attach(ghost, source.Name.ToString());
+            if (source.Material is ShaderMaterial coating && coating.Shader?.ResourcePath == DivineShader)
+                NShinGetterSpine.SetDivineMaterial(ghost, coating);
             ghost.GlobalTransform = source.GlobalTransform;
             ghost.Play();
             ghosts.Add(ghost);

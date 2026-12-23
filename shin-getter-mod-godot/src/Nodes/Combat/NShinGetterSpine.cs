@@ -94,6 +94,15 @@ internal sealed partial class NShinGetterSpine : Node2D
         return data;
     }
 
+    // Spine renders its attachments with a separate material. Keep both paths
+    // in sync without changing the cached skeleton/atlas shared by all players.
+    internal static void SetDivineMaterial(AnimatedSprite2D sprite, ShaderMaterial? material)
+    {
+        sprite.Material = material;
+        if (sprite.GetNodeOrNull<NShinGetterSpine>(DriverName)?._rig is { } rig)
+            rig.Set("normal_material", material == null ? default(Variant) : material);
+    }
+
     private bool ReadyRig()
     {
         if (_failed) return false;
@@ -116,6 +125,8 @@ internal sealed partial class NShinGetterSpine : Node2D
             _rig.Call("set_update_mode", Manual);
             _rig.Call("set_skeleton_data_res", _data);
             AddChild(_rig);
+            if (_host.Material is ShaderMaterial coating && coating.Shader?.ResourcePath == NShinGetterStaticVisuals.DivineShader)
+                _rig.Set("normal_material", coating);
             _state = _rig.Call("get_animation_state").AsGodotObject()
                 ?? throw new InvalidOperationException("No Spine animation state");
             return true;

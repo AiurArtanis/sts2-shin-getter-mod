@@ -140,6 +140,8 @@
   "S_G_C_DESPERATION.description": "Gain {SGP_Evolution:diff()} [getter_ray]Evolution[/getter_ray] and {SGP_Ki:diff()} [gold]Ki[/gold]. Reduce HP to 1. At the end of combat, heal the HP lost.\n[red]Shin Getter 1[/red]: Gain {StrengthPower:diff()} [gold]Strength[/gold].\n[white]Shin Getter 2[/white]: Gain {Energy:energyIcons()} and draw {Cards:diff()} card(s).\n[yellow]Shin Getter 3[/yellow]: Gain {BufferPower:diff()} [gold]Buffer[/gold] and {ArtifactPower:diff()} [gold]Artifact[/gold].",
   "S_G_C_STONER_SUNSHINE.title": "Stoner Sunshine",
   "S_G_C_STONER_SUNSHINE.description": "Deal {CalculatedDamage:diff()} damage to ALL enemies. Apply {Wane:diff()} [gold]Wane[/gold]. Deal additional damage equal to the [gold]Vigor[/gold] gained this combat.",
+  "S_G_C_DIVINE_FORM.title": "Divine Form",
+  "S_G_C_DIVINE_FORM.description": "Automatically played when below 50% HP.\nGain {BufferPower:diff()} [gold]Buffer[/gold]. [gold]Transform[/gold] into [getter_ray]God Getter[/getter_ray].",
   "S_G_C_SHIN_FORM.title": "Shin Form",
   "S_G_C_SHIN_FORM.description": "[gold]Transform[/gold] into [getter_ray]Shin Getter Dragon[/getter_ray], and count as all three forms. Costs 1 less for each [getter_ray]Evolution[/getter_ray] gained.",
   "S_G_C_RADIATED.title": "Radiated",

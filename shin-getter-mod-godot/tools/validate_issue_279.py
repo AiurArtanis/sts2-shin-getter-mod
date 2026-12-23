@@ -1,0 +1,116 @@
+"""#279 source and asset checks. No game, audio, user approval or network simulation."""
+import hashlib
+import json
+import re
+import subprocess
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "4971c81fe25a8043f6e7e7461da8d10bc0e8de9a"
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8-sig")
+
+
+def checks(card, power):
+    assert "base(3, CardType.Power, TargetType.Self)" in card
+    assert "new PowerVar<BufferPower>(1m)" in card and 'DynamicVars["BufferPower"].UpgradeValueBy(1m)' in card
+    assert "Pile?.Type == PileType.Hand" in card and "CurrentHp * 2L < Owner.Creature.MaxHp" in card
+    assert "delta < 0 && creature == Owner.Creature" in card and "AfterCardDrawn(" in card
+    assert "oldPileType == PileType.Play && card.Owner == Owner" in card
+    assert "!CombatManager.Instance.IsExecutingCardOrPotionEffect(Owner)" in card
+    assert "cardPlay.PlayIndex + 1 != cardPlay.PlayCount" in card and "_autoPlaying || !Eligible" in card
+    assert "AfterPotionUsed(" in card and "potion.Owner == Owner" in card
+    assert card.count("CardCmd.AutoPlay(") == 1 and "finally { _autoPlaying = false; }" in card
+    assert card.index("PlayDivineTransform(") < card.index("Apply<BufferPower>") < card.index("await Transform(")
+    assert "i < 2 && !creature.HasPower<SGP_ShinGetterOne>()" in card
+    assert card.index("Remove(dragon)") < card.index("Apply<SGP_DivineGetter>")
+    assert "PowerStackType.Single" in power and "PowerType.Buff" in power
+    assert "card.Owner.Creature != Owner" in power and "card.Pile?.Type != PileType.Hand" in power
+    assert "SGP_GetterRayOverflow.IsGetterCard(card)" in power and "AfterCardDrawnEarly(" in power
+    assert "CardCmd.AutoPlay(choiceContext, card, null)" in power
+    assert "InfinitePlays >= 9" in power and "AfterSideTurnEnd" in power and "finally { data.Playing.Remove(card); }" in power
+    assert "power is not SGP_Evolution || power.Owner != Owner || amount <= 0m" in power
+    assert "Apply<StrengthPower>(choiceContext, Owner, amount, Owner, cardSource)" in power
+
+
+def assets():
+    gate = read("tools/validate-mod-resources.gd")
+    for path, size, sha in (
+        ("packed/card_portraits/shin_getter/s_g_c_divine_form", (1000, 760),
+         "24fb4003b85eb454bdee0055874378d3e1a5e5dc863f9227a5705d49a1e2ca9d"),
+        ("powers/s_g_p_divine_getter", (256, 256),
+         "428f26216c3dfc9970cd0f6ef2c9f4e11d1cf3481513766fecd111bc94e4c2a1"),
+    ):
+        full = "images/" + path + ".png"
+        assert hashlib.sha256((ROOT / full).read_bytes()).hexdigest() == sha
+        assert full in gate and f'source_file="res://{full}"' in read(full + ".import")
+        with Image.open(ROOT / full) as image:
+            assert image.size == size
+    for atlas, rect, slot_sha, sprite in (
+        ("card_atlas_shin_getter_01", (500, 1520, 250, 190),
+         "c5ec2f0ae9790d57074fe36f3cae0d5f36bff45aac5b8de8336538407e46fdd4", "card_atlas.sprites/shin_getter/s_g_c_divine_form"),
+        ("power_icons_atlas_shin_getter", (384, 256, 64, 64),
+         "ac1ed35fadcfe422d59e745468e55a02d63a6601d0b2903d2b367a3f9545d2ad", "power_atlas.sprites/s_g_p_divine_getter"),
+        ("power_atlas_shin_getter", (1536, 1024, 256, 256),
+         "652801bed43e8b3ab07816fd6707f27838b96b126b8507f869f75e15b6817166", None),
+    ):
+        path = "images/atlases/" + atlas + ".png"
+        previous = subprocess.check_output(["git", "show", f"{BASE}:shin-getter-mod-godot/{path}"], cwd=ROOT)
+        old = Image.open(BytesIO(previous)).convert("RGBA")
+        current = Image.open(ROOT / path).convert("RGBA")
+        assert current.size == old.size
+        x, y, w, h = rect
+        right, bottom = x + w, y + h
+        assert hashlib.sha256(current.crop((x, y, right, bottom)).tobytes()).hexdigest() == slot_sha
+        for box in ((0, 0, old.width, y), (0, bottom, old.width, old.height),
+                    (0, y, x, bottom), (right, y, old.width, bottom)):
+            assert old.crop(box).tobytes() == current.crop(box).tobytes(), path
+        if sprite:
+            desc = "images/atlases/" + sprite + ".tres"
+            assert desc in gate and path in read(desc) and f"region = Rect2{rect}" in read(desc)
+
+
+def main():
+    card = read("src/Models/Cards/SGC_DivineForm.cs")
+    power = read("src/Models/Powers/SGP_DivineGetter.cs")
+    checks(card, power)
+    for token in ("CurrentHp * 2L <", "delta < 0", "oldPileType == PileType.Play", "cardPlay.PlayIndex + 1",
+                  "potion.Owner == Owner", "i < 2", "UpgradeValueBy(1m)", "PowerStackType.Single",
+                  "AfterCardDrawnEarly(", "SGP_GetterRayOverflow.IsGetterCard", "power.Owner != Owner",
+                  "amount <= 0m", "InfinitePlays >= 9", "finally { data.Playing.Remove(card); }"):
+        try:
+            checks(card.replace(token, "REMOVED"), power.replace(token, "REMOVED"))
+        except AssertionError:
+            continue
+        raise AssertionError(f"negative case escaped: {token}")
+    common = read("src/Models/Cards/ShinGetterCardBase.cs")
+    assert common.count("!CanTransformInCombat(player)") == 2
+    assert "&& !player.Creature.HasPower<SGP_DivineGetter>()" in common
+    for name in ("Cards/SGC_ShinForm", "Cards/SGC_GetterLanding", "Powers/SGP_TripleUnity", "Powers/SGP_EvolutionEngine"):
+        assert "HasPower<SGP_DivineGetter>()" in read("src/Models/" + name + ".cs")
+    for locale in ("zhs", "eng", "jpn"):
+        def table(name):
+            return json.loads(read(f"ShinGetterMod/localization/{locale}/{name}.json"))
+        desc = table("cards")["S_G_C_DIVINE_FORM.description"]
+        title = table("powers")["S_G_P_DIVINE_GETTER.title"]
+        buff = table("powers")["S_G_P_DIVINE_GETTER.description"]
+        assert "50%" in desc and title in desc and table("powers")["S_G_P_EVOLUTION.title"] in buff
+        assert sorted(re.findall(r"\[(\w+)\]", buff)) == sorted(re.findall(r"\[/(\w+)\]", buff))
+    visual = read("src/Nodes/Combat/NShinGetterStaticVisuals.Divine.cs")
+    assert 'new ShaderMaterial' in visual and 'PlayDivineStorm(room)' in visual
+    assert 'rig.Set("normal_material"' in read("src/Nodes/Combat/NShinGetterSpine.cs")
+    storm = read("src/Audio/ShinGetterEncounterMusicService.cs").split("void PlayDivineStorm", 1)[1]
+    assert storm.index("!ShinGetterChunibyoConfigService.IsBgmEnabled") < storm.index("StormSts2TrackId") < storm.index("StartTrack(")
+    assert (ROOT / "audio/music/shin_getter/album/storm_sts2.mp3").is_file()
+    assets()
+    print("#279 PASS: source, 14 rejected mutations, three languages, full images and 3 exact atlas deltas. Static only.")
+
+
+if __name__ == "__main__":
+    main()

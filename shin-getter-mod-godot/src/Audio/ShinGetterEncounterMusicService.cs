@@ -47,6 +47,21 @@ internal static class ShinGetterEncounterMusicService
             return;
         if (!TryResolveTrack(runState.Act.CanonicalInstance, room, out string trackPath, out ShinGetterBgmCategory category))
             return;
+        StartTrack(room, trackPath, category);
+    }
+
+    internal static void PlayDivineStorm(CombatRoom room)
+    {
+        if (NonInteractiveMode.IsActive || !ShinGetterChunibyoConfigService.IsBgmEnabled) return;
+        string path = GetTrackPath(ShinGetterBgmCatalog.StormSts2TrackId);
+        if (!ResourceLoader.Exists(path)) return;
+        StopActiveAndRestore();
+        ShinGetterExecutionMusicService.StopImmediatelyAndRestore();
+        StartTrack(room, path, ShinGetterBgmCategory.NormalCombat);
+    }
+
+    private static void StartTrack(CombatRoom room, string trackPath, ShinGetterBgmCategory category)
+    {
         if (ResourceLoader.Load<AudioStream>(trackPath) is not { } loadedStream)
             return;
         if (Engine.GetMainLoop() is not SceneTree sceneTree)

@@ -11,7 +11,7 @@ internal static class ShinGetterPowerOrderPatch
     private static void Prefix(List<NPower> ____powerNodes)
     {
         int formIndex = ____powerNodes.FindIndex(node => node.Model is
-            SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm);
+            SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm or SGP_DivineGetter);
         if (formIndex <= 0)
             return;
 

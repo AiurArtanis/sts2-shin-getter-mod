@@ -51,7 +51,7 @@ assert "BuildOptionPool().UnstableShuffle(Rng).Take(3).ToList()" in "".join(init
 assert initial.count("options.Add(") == 1 and initial.index(".Take(3)") < initial.index('InitialOptionKey("IGNORE")')
 pool = event.split("private List<EventOption> BuildOptionPool()", 1)[1].split("return options;", 1)[0]
 keys = re.findall(r'(?:InitialOptionKey|CardReward<\w+>)\("(\w+)"\)', pool)
-assert len(keys) == len(set(keys)) == 8 and "IGNORE" not in keys
+assert len(keys) == len(set(keys)) == 9 and "IGNORE" not in keys
 assert "Rng" not in pool and "CreateCard" not in pool
 grant = event.split("private EventOption CardReward<T>", 1)[1].split("private async Task ReplaceGetterFurnace", 1)[0]
 assert "InitialOptionKey(pageName), HoverTipFactory.FromCard<T>()" in grant
@@ -90,4 +90,5 @@ for language in ("zhs", "eng", "jpn"):
     assert cards["S_G_C_BACKUP_PLAN.selectionScreenPrompt"].strip()
     assert table(language, "powers")["S_G_P_INDOMITABLE.title"] in cards["S_G_C_BACKUP_PLAN.description"]
 
-print("Mandala static checks passed: registration, event pool, deck grant, Iron Getter, Getter Arc and three languages.")
+check_reward("SGC_DivineForm", "S_G_C_DIVINE_FORM", "NEW_GETTER", ["BufferPower"])
+print("Mandala static checks passed: registration, event pool, deck grant, Iron Getter, Getter Arc, New Getter and three languages.")

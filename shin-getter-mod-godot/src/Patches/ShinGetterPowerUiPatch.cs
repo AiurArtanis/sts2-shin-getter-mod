@@ -160,7 +160,7 @@ internal static class ShinGetterPowerIconTransitionPatch
     }
 
     internal static bool IsShinGetterFormPower(PowerModel power) =>
-        power is SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm;
+        power is SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm or SGP_DivineGetter;
 
     private sealed record RemovedFormIconCache(Texture2D Icon);
     private sealed record RetainedFormPowerNode(NPower Node);

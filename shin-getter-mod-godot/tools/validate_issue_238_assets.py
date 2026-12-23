@@ -149,8 +149,18 @@ def validate(quiet=False):
             and atlas["baseline_commit"] == BASELINE_COMMIT and atlas["baseline_sha256"] == BASELINE_SHA256,
             "fixed card atlas baseline/path drifted")
     path = ROOT / CARD_ATLAS
-    require(digest(path) == atlas["sha256"], "card atlas receipt mismatch")
+    # Keep the original #238 delivery receipt immutable. #279 adds the next
+    # slot after that release, and has its own independent pixel check.
+    delivered = subprocess.check_output(["git", "show",
+        f"4971c81fe25a8043f6e7e7461da8d10bc0e8de9a:shin-getter-mod-godot/{CARD_ATLAS}"], cwd=REPO)
+    require(sha(delivered) == atlas["sha256"], "card atlas receipt mismatch")
     current = checked_image(path, (2500, 2470)).convert("RGBA")
+    new_slot = current.crop((500, 1520, 750, 1710))
+    require(sha(new_slot.tobytes()) == "c5ec2f0ae9790d57074fe36f3cae0d5f36bff45aac5b8de8336538407e46fdd4",
+            "unexpected #279 card slot")
+    prior = Image.open(BytesIO(delivered)).convert("RGBA")
+    current.paste(prior.crop((500, 1520, 750, 1710)), (500, 1520))
+    require(current.tobytes() == prior.tobytes(), "changes outside #279 slot")
     baseline = baseline_bytes()
     require(sha(baseline) == BASELINE_SHA256, "wrong immutable card atlas baseline")
     original = Image.open(BytesIO(baseline)).convert("RGBA")

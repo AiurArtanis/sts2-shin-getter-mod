@@ -247,7 +247,7 @@ def validate_models_and_pools() -> None:
     potion_pool = (SRC / "Models/PotionPools/ShinGetterPotionPool.cs").read_text(encoding="utf-8")
     all_cards_body = card_pool.split("GenerateAllCards", 1)[1].split("FilterThroughEpochs", 1)[0]
     validate_registered_cards(all_cards_body + card_pool.split("FilterThroughEpochs", 1)[1])
-    require(entry, "ShinGetterMod - loading success! (82 cards)")
+    require(entry, "ShinGetterMod - loading success! (83 cards)")
     if "loading success! (72 cards)" in entry:
         raise AssertionError("Stale pre-issue#89 card count remains in initialization log.")
     for model in CARD_TYPES:

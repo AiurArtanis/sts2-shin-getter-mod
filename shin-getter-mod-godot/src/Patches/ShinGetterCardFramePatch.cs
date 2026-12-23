@@ -248,7 +248,7 @@ internal static class ShinGetterCardFramePatch
         if (creature.GetPower<SGP_ShinForm>() != null)
             return DefaultGetterRayTarget();
 
-        if (creature.GetPower<SGP_ShinGetterOne>() != null)
+        if (SGP_DivineGetter.CountsAsOne(creature))
             return new FrameHsvTarget(GetterOneRedKey, new Color(GetterOneRedKey), 0.025f, 0.85f, 1.0f);
 
         if (creature.GetPower<SGP_ShinGetterTwo>() != null)
