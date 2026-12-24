@@ -13,7 +13,8 @@ internal sealed partial class NShinGetterMechanics : Node2D
     private static readonly Color Ink = new("09080d");
     private static readonly Color Paper = new("fffef6");
     private readonly Vector2[] _band = new Vector2[4];
-    private readonly Vector2[] _helix = new Vector2[66];
+    private const int HalfTurnSegments = 32;
+    private readonly Vector2[] _helix = new Vector2[2 * (HalfTurnSegments + 1)];
     private float _phase;
 
     internal void Advance(float phase)
@@ -86,25 +87,49 @@ internal sealed partial class NShinGetterMechanics : Node2D
             float start = Math.Max(-0.25f, 0.015f * 9.2f - turn - offset);
             float end = Math.Min(0.25f, 0.89f * 9.2f - turn - offset);
             if (start >= end - 0.001f) continue;
-            for (int i = 0; i <= 32; ++i)
+            // Keep the angular sampling density when only a sliver of the flight is visible.
+            int segments = Mathf.CeilToInt((end - start) * 2 * HalfTurnSegments);
+            var flight = _helix.AsSpan(0, 2 * (segments + 1));
+            for (int i = 0; i <= segments; ++i)
             {
-                float theta = Mathf.Lerp(start, end, i / 32f) * Mathf.Tau;
+                float theta = Mathf.Lerp(start, end, (float)i / segments) * Mathf.Tau;
                 float z = Mathf.Clamp((turn + offset + theta / Mathf.Tau) / 9.2f, 0.015f, 0.89f);
                 // The raised flight projects past the shaft, as in the artwork.
                 float radius = z * 45f;
                 Vector2 point = tip.Lerp(hub, z) + radial * (radius * Mathf.Sin(theta))
                     + new Vector2(0f, (0.32f * Mathf.Sin(theta) - 0.24f * Mathf.Cos(theta)) * radius);
-                _helix[i] = point;
+                flight[i] = point;
                 float bevel = Mathf.Cos(theta);
-                _helix[65 - i] = point + new Vector2(0, 0.5f + z * 8f * bevel);
+                flight[flight.Length - 1 - i] = point + new Vector2(0, 0.5f + z * 8f * bevel);
             }
-            DrawPolyline(_helix, Ink, 2f, true);
-            DrawColoredPolygon(_helix, Paper);
+            DrawFlight(flight);
         }
         float reflection = Mathf.Sin(_phase * 9f);
         float light = 0.25f + 0.7f * Mathf.Pow(Mathf.Max(0, Mathf.Cos(_phase * 9f)), 2f);
         DrawLine(tip.Lerp(hub, 0.28f) + radial * (reflection * 7f),
             tip.Lerp(hub, 0.88f) + radial * (reflection * 22f), new Color(Paper, light), 4, true);
+    }
+
+    private void DrawFlight(ReadOnlySpan<Vector2> flight)
+    {
+        DrawPolyline(flight, Ink, 2f, true);
+        // The two edges share X samples in reverse order. Join each pair directly:
+        // a clipped turn can be too thin for polygon area tests at the hub coordinates.
+        int segments = flight.Length / 2 - 1;
+        Span<int> indices = stackalloc int[6 * segments];
+        for (int i = 0; i < segments; ++i)
+        {
+            int j = flight.Length - 1 - i;
+            int k = 6 * i;
+            indices[k] = i;
+            indices[k + 1] = i + 1;
+            indices[k + 2] = j - 1;
+            indices[k + 3] = i;
+            indices[k + 4] = j - 1;
+            indices[k + 5] = j;
+        }
+        RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, flight, [Paper],
+            default, default, default, default, -1);
     }
 
     private static Vector2 Rail(float[][] path, int side, float t)
@@ -125,8 +150,12 @@ internal sealed partial class NShinGetterMechanics : Node2D
         for (int i = -1; i < 10; ++i)
         {
             float t = (i + offset) / 10f;
-            if (t + 0.073f <= 0 || t >= 1f) continue;
-            Strip(path, t, t + 0.073f, Paper);
+            float start = Math.Max(0f, t);
+            float end = Math.Min(1f, t + 0.073f);
+            // At wrap, float rounding can collapse both rails to their endpoints.
+            // Skip the paper and its inset together below 0.04 model pixels of travel.
+            if (end - start < 0.0001f) continue;
+            Strip(path, start, end, Paper);
             _band[0] = _band[0].Lerp(_band[1], 0.16f);
             _band[1] = _band[0].Lerp(_band[1], 0.55f);
             _band[3] = _band[0].Lerp(_band[3], 0.34f);
