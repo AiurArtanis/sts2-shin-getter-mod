@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from ctypes import c_float
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -110,5 +111,59 @@ mechanics = (root / "src/Nodes/Screens/NShinGetterMechanics.cs").read_text(encod
 assert mechanics.index("Belt(path);") < mechanics.index("Wheel(wheel);") < mechanics.index("FrontWheel(wheel);")
 assert "WheelAngle => -_phase * 3f" in mechanics and "Rotated(WheelAngle" in mechanics
 assert "DrawArc(Vector2.Zero, r + lip" in mechanics
+
+
+def f32(x):
+    return c_float(x).value
+
+
+# At 11.5 s the last link passes the old t < 1 test, but both rails round
+# to their endpoints. Reject the whole link before drawing either layer.
+tau = f32(math.tau)
+phase = f32(f32(11.5 * tau) / 12)
+offset = f32(f32(phase * 24) / tau) % 1
+t = f32(f32(9 + offset) / 10)
+assert 0 < 1 - t < 0.0001
+for track in plan["tracks"]:
+    penultimate, last = track[-2:]
+    u = f32(t * (len(track) - 1)) - (len(track) - 2)
+    assert [f32(a + f32((b - a) * u)) for a, b in zip(penultimate, last)] == last
+    # The clipped span that is discarded must remain subpixel.
+    for a, b in zip(track, track[1:]):
+        for j in (0, 2):
+            assert math.dist(a[j:j+2], b[j:j+2]) * (len(track) - 1) * 0.0001 < 0.04
+
+links = mechanics.split("float t = (i + offset) / 10f;")[1].split("private void Strip")[0]
+guard = links.find("if (end - start < 0.0001f) continue;")
+assert guard >= 0, "Clip the whole tread link before the two layers collapse at wrap"
+assert "Math.Max(0f, t)" in links[:guard] and "Math.Min(1f, t + 0.073f)" in links[:guard]
+assert guard < links.index("Strip(path, start, end, Paper)") < links.index("DrawColoredPolygon")
+
+# With turn 8 clipped near the hub, 32 subdivisions used to squeeze into a
+# fraction of a pixel. Check the two ends, full turns and the original failures.
+assert "HalfTurnSegments = 32;" in mechanics
+assert "Mathf.CeilToInt((end - start) * 2 * HalfTurnSegments)" in mechanics
+flight = mechanics.split("float offset = Mathf.PosMod(9")[1].split("private static Vector2 Rail")[0]
+assert "DrawFlight(flight);" in flight and "DrawColoredPolygon" not in flight
+assert "CanvasItemAddTriangleArray" in flight and "DrawPolyline(flight, Ink" in flight
+assert "flight[flight.Length - 1 - i] = point +" in flight
+assert "int j = flight.Length - 1 - i;" in flight
+for k, vertex in enumerate(("i", "i + 1", "j - 1", "i", "j - 1", "j")):
+    index = "k" if k == 0 else f"k + {k}"
+    assert f"indices[{index}] = {vertex};" in flight, "Drill triangle no longer joins paired edges"
+for turn, offset in [(-1, .8891), (0, .25), (4, .5), (8, .4299), (8, .4367), (8, .43699)]:
+    start = max(-.25, .015 * 9.2 - turn - offset)
+    end = min(.25, .89 * 9.2 - turn - offset)
+    count = math.ceil((end - start) * 64)
+    assert 1 <= count <= 32
+    last_x = -math.inf
+    for i in range(count + 1):
+        angle = start + (end - start) * i / count
+        z = (turn + offset + angle) / 9.2
+        x = f32(f32(718 + 70*z) + f32(345 / math.hypot(70, 345) * 45*z * math.sin(angle * tau)))
+        # Each column shares X, so increasing X and positive height give both
+        # triangles strictly positive signed area, including at the two caps.
+        assert x > last_x and .5 + 8*z * math.cos(angle * tau) > 0
+        last_x = x
 print("issue#314 PASS: source hashes, mirrored axe, 361 poses x 4 corners x 6 viewports, "
-      "body/wing motion, front wheel clearance and draw order (static).")
+      "body/wing motion, front wheel clearance, draw order, belt wrap and clipped drill (static).")
