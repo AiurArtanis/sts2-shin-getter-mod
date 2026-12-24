@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Screens.Blitz;
 using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
+using MegaCrit.Sts2.Core.Nodes.Screens.Dread;
 using ShinGetterMod.Models.Characters;
 using ShinGetterMod.Nodes.Screens;
 
@@ -42,6 +43,27 @@ internal static class ShinGetterRandomCharacterSelectBgLayoutPatch
     {
         if (player.character is ShinGetter)
             ShinGetterCharacterSelectBgPatchHelpers.Refresh(__instance);
+    }
+}
+
+[HarmonyPatch(typeof(NCharacterSelectScreen), "DoRandomCharacterChange", new[] { typeof(Player) })]
+internal static class ShinGetterRandomRevealBgLayoutPatch
+{
+    private static void Postfix(NCharacterSelectScreen __instance, Player player)
+    {
+        // 115 attaches the resolved background here, before the first await, not in PlayerChanged.
+        if (player.Character is ShinGetter)
+            ShinGetterCharacterSelectBgPatchHelpers.Refresh(__instance);
+    }
+}
+
+[HarmonyPatch(typeof(NDreadScreen), "SetSelectedCharacterVisuals", new[] { typeof(CharacterModel) })]
+internal static class ShinGetterDreadBgLayoutPatch
+{
+    private static void Postfix(NDreadScreen __instance)
+    {
+        // Rotation can resolve to a different character. Check the actual background's marker.
+        NShinGetterCharacterSelectBackground.RefreshMarkedBackgrounds(__instance.GetNodeOrNull<Control>("%AnimatedBg"));
     }
 }
 
