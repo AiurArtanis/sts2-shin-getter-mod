@@ -181,7 +181,7 @@ internal static class HarmonyAudit
             "ShinGetterAnnotationsPreparationPatch" => new[] { ("SpendResources", "PrepareResources"), ("OnPlayWrapper", "PlayPreparedCard") },
             "ShinGetterEventReloadSavePatch" => new[] { ("IncrementNumReloads", "SaveReloadCheckpoint") },
             "ShinGetterFightingSpiritTimingPatch" => new[] { ("AfterModifyingDamageAmount", "AfterModifiersThenCounter") },
-            "HitVfxPreviewPatch" => new[] { ("GetDamageResults", "PreviewHitVfx") },
+            "HitVfxPreviewPatch" => Array.Empty<(string, string)>(),
             "ShinGetterFourthSelectionPresentationPatch" => target.DeclaringType!.Name.Contains("FromChooseACardScreen", StringComparison.Ordinal)
                 ? new[] { ("CardsSelected", "ChooseAfterPresentation") } : new[] { ("CardsSelected", "GridAfterPresentation") },
             _ => throw new InvalidOperationException("New transpiler requires an explicit layout contract: " + hook)
@@ -206,7 +206,7 @@ internal static class HarmonyAudit
                             .Select(i => new { declaringType = ((MethodInfo)i.operand).DeclaringType?.FullName, reflectedType = ((MethodInfo)i.operand).ReflectedType?.FullName, methodInfoEquals = Equals(i.operand, cached) }).ToArray() };
                 }).ToArray() });
         var snapshots = input.Select(i => new Snapshot(i, i.opcode, i.operand, i.labels.ToArray(), i.blocks.ToArray())).ToArray();
-        int requiredCalls = patch == "HitVfxPreviewPatch" ? 2 : 1;
+        const int requiredCalls = 1;
         foreach (var (oldName, _) in expected)
             if (input.Count(i => (i.opcode == OpCodes.Call || i.opcode == OpCodes.Callvirt) && i.operand is MethodInfo m && m.Name == oldName) != requiredCalls)
                 throw new InvalidOperationException($"Expected {requiredCalls} native calls to {oldName}.");
@@ -220,10 +220,13 @@ internal static class HarmonyAudit
         object?[] args = hook.GetParameters().Select(p => p.ParameterType == typeof(IEnumerable<CodeInstruction>) ? (object)input
             : p.ParameterType == typeof(ILGenerator) ? generator : (object)target).ToArray();
         var output = ((IEnumerable<CodeInstruction>)hook.Invoke(null, args)!).ToList();
-        if (patch == "HitVfxPreviewPatch" &&
-            output[input.FindIndex(i => i.operand is MethodInfo m && m.Name == "GetDamageResults")].operand
-                is not MethodInfo { Name: "PreviewHitVfx" })
-            throw new InvalidOperationException("Only the first hit calculation may be a preview.");
+        if (patch == "HitVfxPreviewPatch")
+        {
+            CheckPreviewScope(hook.DeclaringType.DeclaringType!, snapshots, output);
+            a.Add("transpiler", hook.DeclaringType.FullName + "." + hook.Name + "->" + target.MetadataToken, "PASS",
+                Audit.Signature(target), a.Location(hook), "Two native calculations preserved; only the first is in a preview try/finally.");
+            return;
+        }
         int j = 0;
         var replacements = new List<object>();
         foreach (var snap in snapshots)
@@ -277,5 +280,30 @@ internal static class HarmonyAudit
             $"Actual production transpiler enumerated: {replacements.Count} calls replaced; no silent skip; every other native instruction, branch operand, label and exception-block marker preserved in order. No emitted wrapper or gameplay executed.",
             new { originalInstructions = input.Count, outputInstructions = output.Count, nativeExceptionClauses = target.GetMethodBody()?.ExceptionHandlingClauses.Count,
                 labels = snapshots.Sum(s => s.Labels.Length), exceptionBlockMarkers = snapshots.Sum(s => s.Blocks.Length), replacements });
+    }
+
+    private static void CheckPreviewScope(Type owner, Snapshot[] input, List<CodeInstruction> output)
+    {
+        int enter = output.FindIndex(i => i.Calls(AccessTools.DeclaredMethod(owner, "Prefix")));
+        int exit = output.FindIndex(i => i.Calls(AccessTools.DeclaredMethod(owner, "Finalizer")));
+        var calls = output.FindAll(i => i.operand is MethodInfo { Name: "GetDamageResults" });
+        if (calls.Count != 2 || enter < 1 || enter >= output.IndexOf(calls[0])
+            || exit != output.IndexOf(calls[0]) + 3 || exit >= output.IndexOf(calls[1])
+            || output[enter - 1].opcode != OpCodes.Ldloca || output[exit - 1].opcode != OpCodes.Ldloc
+            || output[enter - 1].operand is not LocalBuilder local || local.LocalType != typeof(bool)
+            || !Equals(local, output[exit - 1].operand)
+            || output[enter + 1].blocks.Single().blockType != ExceptionBlockType.BeginExceptionBlock
+            || output[exit - 1].blocks.Single().blockType != ExceptionBlockType.BeginFinallyBlock
+            || output[exit].blocks.Single().blockType != ExceptionBlockType.EndExceptionBlock)
+            throw new InvalidOperationException("Expected a scoped hit preview before settlement.");
+
+        var original = output.Select(i => new CodeInstruction(i)).ToList();
+        original[enter + 1].blocks.Clear();
+        original.RemoveRange(exit - 1, 2);
+        original.RemoveRange(enter - 1, 2);
+        if (original.Count != input.Length || input.Where((s, i) => s.Opcode != original[i].opcode
+            || !Equals(s.Operand, original[i].operand) || !s.Labels.SequenceEqual(original[i].labels)
+            || !s.Blocks.SequenceEqual(original[i].blocks)).Any())
+            throw new InvalidOperationException("Preview scope changed the native IL.");
     }
 }
