@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
@@ -26,6 +27,14 @@ using ShinGetterMod.Models.Relics;
 using ShinGetterMod.Nodes.Vfx;
 
 namespace ShinGetterMod.Audio;
+
+// Each native async invocation captures its own set. The caller's context is
+// restored as soon as the Task is returned, including nested counterattacks.
+internal static class CombatVoiceBatches
+{
+    internal static readonly AsyncLocal<HashSet<ICombatState>?> Summons = new();
+    internal static readonly AsyncLocal<HashSet<Player>?> Kills = new();
+}
 
 internal enum ShinGetterVoiceCue
 {
@@ -564,10 +573,16 @@ internal static class ShinGetterVoiceService
             return;
         }
 
+        var batch = CombatVoiceBatches.Summons.Value;
+        if (batch?.Contains(creature.CombatState) == true)
+            return;
+
+        VoiceLine line = Lines[ShinGetterVoiceCue.EnemySummon];
         Player? player = creature.CombatState.Players.FirstOrDefault(candidate =>
-            candidate.Character is ShinGetter);
-        if (player != null)
-            TryPlayOneTime(player, Lines[ShinGetterVoiceCue.EnemySummon]);
+            candidate.Character is ShinGetter && candidate.Creature.IsAlive
+            && IsRequiredFormActive(candidate, line) && CanClaimVoiceCue(candidate, ShinGetterVoiceCue.EnemySummon));
+        if (player != null && TryPlayOneTime(player, line))
+            batch?.Add(creature.CombatState);
     }
 
     internal static void OnAfterDamageGiven(
@@ -580,13 +595,19 @@ internal static class ShinGetterVoiceService
             || target.Side != CombatSide.Enemy
             || !result.WasTargetKilled
             || target.CombatState == null
+            || !CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding
             || !target.CombatState.Enemies.Any(enemy => enemy.IsAlive))
         {
             return;
         }
 
+        var batch = CombatVoiceBatches.Kills.Value;
+        if (batch?.Contains(player) == true)
+            return;
+
         ShinGetterVoiceCue[] pool = GetKillVoicePool(player);
-        TryQueueRandomOneTimeAfterCurrentVoice(player, pool);
+        if (TryQueueRandomOneTimeAfterCurrentVoice(player, pool))
+            batch?.Add(player);
     }
 
     internal static void OnAfterCurrentHpChanged(
@@ -808,7 +829,7 @@ internal static class ShinGetterVoiceService
 
     private static void TryStartNextQueuedKillVoice(Player player, VoicePlaybackState state)
     {
-        if (!CombatManager.Instance.IsInProgress)
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding)
         {
             state.PendingKillVoiceLines.Clear();
             return;
