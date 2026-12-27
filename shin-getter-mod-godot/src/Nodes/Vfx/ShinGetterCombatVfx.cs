@@ -148,6 +148,18 @@ internal static partial class ShinGetterCombatVfx
         NGame.Instance?.ScreenShake(ShakeStrength.Strong, ShakeDuration.Short);
     }
 
+    public static async Task PlayMissileIgnition(Creature owner)
+    {
+        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
+        if (ownerNode == null)
+            return;
+
+        // Keep the launch local: the Test Subject backdrop dims the entire room.
+        AddSpiral(ownerNode.VfxSpawnPosition, HotBloodOrange);
+        AddFlash(ownerNode.VfxSpawnPosition, HotBloodOrange, 160f, 0.35f);
+        await Cmd.Wait(0.75f);
+    }
+
     public static async Task PlayBurningGrowl(Creature owner)
     {
         NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
