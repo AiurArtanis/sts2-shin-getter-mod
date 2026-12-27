@@ -47,7 +47,8 @@ def star_contract(source: str) -> None:
                    "await PowerCmd.Apply<SGP_HotBlood>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);",
                    "await PlayLegacyAnimationToImpact(cardPlay.Target);",
                    "if (!CanStrike()) return;", "var attack = DamageCmd.Attack(DynamicVars.Damage.BaseValue + stackedValue)",
-                   "recovery = sequence.Recover(attack, cardPlay.Target);", "Task damage = attack.Execute(choiceContext);",
+                   "sequence.BeginImpact(cardPlay.Target);", "Task damage = attack.Execute(choiceContext);",
+                   "recovery = sequence?.Recover(attack, cardPlay.Target, damage) ?? Task.CompletedTask;",
                    "await Task.WhenAll(damage, impactVfx, recovery);"],
             "Star selection/exhaust hooks/single Valor/impact/attack order")
     require(play.count("PowerCmd.Apply<SGP_HotBlood>") == 1, "Exactly one Valor application site")
@@ -58,7 +59,7 @@ def star_contract(source: str) -> None:
     has(source, "DynamicVars.Cards.UpgradeValueBy(1m)", "Star upgrade selects two")
     has(source, "base(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)", "Star cost remains 3")
     for fragment in ("NShinGetterStarSlashSequence.TryCreate(Owner)", "await sequence.PlayToImpact();",
-                     "recovery = sequence.Recover(attack, cardPlay.Target);", "sequence?.Close();"):
+                     "sequence.BeginImpact(cardPlay.Target);", "sequence?.Close();"):
         require(fragment in source, "Star now has dedicated phases, recovery and cleanup; other forms keep fallback")
 
 

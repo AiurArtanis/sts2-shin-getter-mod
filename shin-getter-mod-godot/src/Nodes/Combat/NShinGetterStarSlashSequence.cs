@@ -26,6 +26,8 @@ internal partial class NShinGetterStarSlashSequence : Node2D
     private CombatId? _combatId;
     private NCombatRoom? _room;
     private bool _holdingImpact;
+    private bool _soleEnemy;
+    private Func<bool>? _keepImpact;
     private readonly TaskCompletionSource<bool> _ended = new();
     private AnimatedSprite2D _sprite = null!;
     private Player _player = null!;
@@ -132,22 +134,42 @@ internal partial class NShinGetterStarSlashSequence : Node2D
             (_data.ImpactTime - _data.HoldTime) / CleaveSpeed);
     }
 
-    public async Task Recover(AttackCommand attack, Creature target)
+    public void BeginImpact(Creature target)
     {
         if (_closed) return;
         // Capture the roster before the strike: killing a leader can auto-kill
         // its surviving minions. Combat ending alone is not proof of a final hit.
         var combat = _player.Creature.CombatState;
-        bool soleEnemy = combat != null && !combat.Enemies.Any(e => e != target && e.IsAlive);
+        _soleEnemy = combat != null && !combat.Enemies.Any(e => e != target && e.IsAlive);
         _holdingImpact = true;
+    }
+
+    public async Task Recover(AttackCommand attack, Creature target, Task damage)
+    {
+        if (_closed) return;
+
+        // Damage can set HP to zero before death hooks finish and the command
+        // publishes its results. Wait only for this unresolved final target,
+        // and stop immediately on a negative receipt, revival or interruption.
+        bool KeepImpact()
+        {
+            if (!_soleEnemy || !target.IsDead || damage.IsCanceled || damage.IsFaulted
+                || _player.Creature.CombatState is not { } combat || combat.Enemies.Any(e => e.IsAlive))
+                return false;
+            if (!attack.Results.Any()) return !damage.IsCompleted;
+            return attack.Results.SelectMany(hit => hit)
+                .Any(result => result.Receiver == target && result.WasTargetKilled);
+        }
+
         float start = _clock;
         await Phase(_data.ImpactTime, _data.ImpactTime, ImpactHold);
         if (_closed) return;
-        if (soleEnemy && target.IsDead && !combat!.Enemies.Any(e => e.IsAlive)
-            && attack.Results.SelectMany(hit => hit).Any(result => result.Receiver == target && result.WasTargetKilled))
+        float remaining = 2f * ImpactHold - (_clock - start);
+        if (remaining > 0f && KeepImpact())
         {
-            float remaining = 2f * ImpactHold - (_clock - start);
-            if (remaining > 0f) await Phase(_data.ImpactTime, _data.ImpactTime, remaining);
+            _keepImpact = KeepImpact;
+            await Phase(_data.ImpactTime, _data.ImpactTime, remaining);
+            _keepImpact = null;
         }
         _holdingImpact = false;
         if (_closed || CombatManager.Instance.IsOverOrEnding) { Close(); return; }
@@ -180,6 +202,7 @@ internal partial class NShinGetterStarSlashSequence : Node2D
         {
             _phaseElapsed += (float)delta;
             float progress = Math.Min(1f, _phaseElapsed / _phaseDuration);
+            if (_keepImpact != null && !_keepImpact()) progress = 1f;
             float time = Mathf.Lerp(_phaseFrom, _phaseTo, progress);
             SetPose(time);
             if (progress >= 1f)
@@ -498,6 +521,7 @@ internal partial class NShinGetterStarSlashSequence : Node2D
     {
         if (_closed) return;
         _closed = true;
+        _keepImpact = null;
         ShinGetterVoiceService.FinishStarSlashPreparation(_player);
         if (OwnsSprite())
         {
