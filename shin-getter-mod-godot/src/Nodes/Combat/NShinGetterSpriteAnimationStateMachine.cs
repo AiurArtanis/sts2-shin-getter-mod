@@ -2,6 +2,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using Godot;
+using MegaCrit.Sts2.Core.Combat;
 
 namespace ShinGetterMod.Nodes.Combat;
 
@@ -51,6 +52,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return true;
         }
 
+        state.PendingHit = null;
         NShinGetterSpine.Begin(sprite);
         string? clip = NShinGetterSpine.Select(sprite, cardName);
         state.CardClip = clip != null;
@@ -99,6 +101,13 @@ internal static class NShinGetterSpriteAnimationStateMachine
         sprite.Play(animationName);
         if (cardName != null) sprite.SetFrameAndProgress(0, 0f);
         return true;
+    }
+
+    internal static void DeferProtectedHit(AnimatedSprite2D sprite, Action<AnimatedSprite2D, string> ensureLoaded)
+    {
+        // Native Hit already played unless the card still owns the visible track.
+        if (IsKeepingAttack(sprite))
+            States.GetOrCreateValue(sprite).PendingHit = ensureLoaded;
     }
 
     internal static bool IsKeepingAttack(AnimatedSprite2D sprite)
@@ -189,8 +198,15 @@ internal static class NShinGetterSpriteAnimationStateMachine
 
     private static void PlayIdle(AnimatedSprite2D sprite, State state)
     {
+        var pending = sprite.Animation == state.ActiveOneShotAnimation ? state.PendingHit : null;
+        state.PendingHit = null;
         state.CardClip = false;
         state.ActiveOneShotAnimation = string.Empty;
+        if (pending != null && CombatManager.Instance.IsInProgress && !CombatManager.Instance.IsOverOrEnding
+            && sprite.IsVisibleInTree() && sprite.Modulate.A > 0.01f
+            && !sprite.IsQueuedForDeletion() && TryPlay(sprite, "Hit", pending))
+            return;
+
         if (sprite.SpriteFrames?.HasAnimation(NShinGetterSpriteSequence.IdleAnimationName) == true)
         {
             sprite.SpeedScale = 1f;
@@ -203,6 +219,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
     {
         public bool SignalConnected;
         public bool CardClip;
+        public Action<AnimatedSprite2D, string>? PendingHit;
         public string ActiveOneShotAnimation = string.Empty;
         public float NextActionSpeedScale = 1f;
     }

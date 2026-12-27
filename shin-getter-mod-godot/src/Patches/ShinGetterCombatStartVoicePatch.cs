@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -48,6 +49,19 @@ internal static class ShinGetterCombatStartVoicePatch
     {
         public bool HasPreparedVoiceState;
     }
+}
+
+[HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
+internal static class ShinGetterIncomingAttackVoicePatch
+{
+    private static void Prefix(AttackCommand __instance, out AttackCommand? __state)
+    {
+        __state = CombatVoiceBatches.Incoming.Value;
+        CombatVoiceBatches.Incoming.Value = __instance;
+    }
+
+    private static void Finalizer(AttackCommand? __state) =>
+        CombatVoiceBatches.Incoming.Value = __state;
 }
 
 [HarmonyPatch(typeof(MonsterModel), nameof(MonsterModel.PerformMove))]
