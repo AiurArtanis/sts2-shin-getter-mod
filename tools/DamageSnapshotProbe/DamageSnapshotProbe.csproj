@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../shin-getter-mod-godot/src/Patches/ShinGetterDamagePreviewPatch.cs" />
+    <Reference Include="sts2" HintPath="$(GameDirectory)/sts2.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameDirectory)/0Harmony.dll" Private="false" />
+    <Reference Include="GodotSharp" HintPath="$(GameDirectory)/GodotSharp.dll" Private="false" />
+  </ItemGroup>
+</Project>

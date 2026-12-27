@@ -223,6 +223,16 @@ public partial class Probe : Node
         GD.Print("PASS sapphire: five previews are read-only; fourth actual hit prevented");
     }
 
+    private sealed class PreviewFault : Exception { }
+
+    private static void FailFirstCalculation()
+    {
+        var patch = Mod.GetType("ShinGetterMod.Patches.ShinGetterDamagePreviewPatch", true)!;
+        Check((bool)AccessTools.Method(patch, "IsPreview").Invoke(null, new object[] { DamagePreviewTiming.None })!,
+            "The first calculation did not enter the preview scope.");
+        throw new PreviewFault();
+    }
+
     private static async Task CheckIndomitablePreview()
     {
         var (player, enemy, state) = CreateCombat(100);
@@ -243,12 +253,16 @@ public partial class Probe : Node
         Check(threw && !(bool)isPreview.Invoke(null, new object[] { DamagePreviewTiming.None })!,
             "The native error control did not throw or the preview scope leaked.");
         bool vfxThrew = false;
+        var fault = new Harmony("issue299.development-probe.snapshot-fault");
+        var calculate = AccessTools.DeclaredMethod(typeof(CreatureCmd), "GetDamageResults");
+        var fail = AccessTools.DeclaredMethod(typeof(Probe), nameof(FailFirstCalculation));
         try
         {
-            AccessTools.Method(previewPatch, "PreviewHitVfx").Invoke(null, new object?[] { null, state,
-                player.Creature, 12m, ValueProp.Move, enemy, Canonical<SGC_Strike>(), DamagePreviewTiming.None });
+            fault.Patch(calculate, prefix: new HarmonyMethod(fail));
+            await Hit(player.Creature, enemy, 12);
         }
-        catch (TargetInvocationException e) when (e.InnerException is NullReferenceException) { vfxThrew = true; }
+        catch (PreviewFault) { vfxThrew = true; }
+        finally { fault.Unpatch(calculate, fail); }
         Check(vfxThrew && !(bool)isPreview.Invoke(null, new object[] { DamagePreviewTiming.None })!,
             "The VFX calculation leaked preview state after an exception.");
         Check(Preview(state, player.Creature, enemy, 12, DamagePreviewTiming.Poison) == 0
