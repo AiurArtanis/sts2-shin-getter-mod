@@ -44,9 +44,14 @@ def read_metadata(action):
 def card_contract(source: str) -> None:
     play = block(source, "protected override async Task OnPlay(")
     for token in ("pile.Cards.Count > 0", "prefs.RequireManualConfirmation || pile.Cards.Count > prefs.MinSelect",
-                  "CardSelectCmd.Selector == null", "!NonInteractiveMode.IsActive",
+                  "RunManager.Instance.CardSelectorStack.GetSelector(Owner) == null",
+                  "!LocalContext.IsMe(Owner) || RunManager.Instance.CardSelectorStack.LocalSelector == null",
+                  "!NonInteractiveMode.IsActive",
                   "RunManager.Instance.NetService.Type != NetGameType.Replay"):
         has(play, token, "Preparation must mirror real native UI eligibility")
+    for token in ("if (cardPlay.Target == null) return;", "combat.ContainsCreature(cardPlay.Target)",
+                  "cardPlay.Target.Side == CombatSide.Enemy", "cardPlay.Target.IsAlive && cardPlay.Target.IsHittable"):
+        has(play, token, "Reject invalid targets before holding impact")
     require("RequireManualConfirmation = true" not in source, "Do not force UI for native automatic selections")
     ordered(play, ["NShinGetterStarSlashSequence.TryCreate(Owner)", "try",
                    "if (willChoose && sequence != null)", "Task preparationVoice = ShinGetterVoiceService.TryPlayStarSlashPreparation(this);",
@@ -56,9 +61,9 @@ def card_contract(source: str) -> None:
                    "Math.Min(selected.Sum(SumOriginalCardValues), 50m)", "await CardCmd.Exhaust(choiceContext, card);",
                    "ShinGetterCombatVfx.FlashHotBloodIcon(Owner.Creature);",
                    "if (HasForm(Owner, ShinGetterForm.Getter1))", "await PowerCmd.Apply<SGP_HotBlood>",
-                   "await sequence.PlayToImpact();", "recovery = sequence.Recover();",
-                   "impactVfx = ShinGetterCombatVfx.PlayHeavyCleave", "Task damage = DamageCmd.Attack",
-                   '.WithHitFx("vfx/vfx_giant_horizontal_slash")',
+                   "await sequence.PlayToImpact();", "if (!CanStrike()) return;", "var attack = DamageCmd.Attack",
+                   '.WithHitFx("vfx/vfx_giant_horizontal_slash")', "recovery = sequence.Recover(attack, cardPlay.Target);",
+                   "impactVfx = ShinGetterCombatVfx.PlayHeavyCleave", "Task damage = attack.Execute(choiceContext);",
                    "await Task.WhenAll(damage, impactVfx, recovery);", "finally", "sequence?.Close();",
                    "ShinGetterVoiceService.FinishStarSlashPreparation(Owner);"], "Selection/confirmation/exhaust/impact/cleanup")
     before_ui = play[:play.index("await CardSelectCmd.FromCombatPile")]
@@ -94,8 +99,17 @@ def sequence_contract(source: str) -> None:
                      "(_data.ImpactTime - _data.HoldTime) / CleaveSpeed"], "Remaining voice/bounded hold/accelerated cleave")
     has(impact, "- (_data.ImpactTime - _data.HoldTime) / CleaveSpeed", "Voice hold accounts for accelerated stroke")
     has(source, "private const float CleaveSpeed = 1.5f;", "Cleave and recovery run 50 percent faster")
-    recovery = block(source, "public async Task Recover()")
-    ordered(recovery, ["if (_closed) return;", "await Phase(_data.ImpactTime, _data.TotalTime,",
+    for token in ("private const float ImpactHold = 0.5f;", "_combatId = CombatManager.Instance.CurrentCombatId",
+                  "ShinGetterCombatVfx.IsCurrentRoom(_room)", "CombatManager.Instance.IsCurrentLiveCombat(_combatId)",
+                  "(_holdingImpact || !CombatManager.Instance.IsOverOrEnding)", "float hit = dragon ? 1.2833f : 1.2333f;",
+                  "NShinGetterSpine.Seek(_sprite, seconds);"):
+        has(source, token, "Star Slash stops only on the current actor's impact frame in the current combat")
+    recovery = block(source, "public async Task Recover(AttackCommand attack, Creature target)")
+    ordered(recovery, ["if (_closed) return;", "e != target && e.IsAlive", "_holdingImpact = true;",
+                       "await Phase(_data.ImpactTime, _data.ImpactTime, ImpactHold);",
+                       "soleEnemy && target.IsDead && !combat!.Enemies.Any(e => e.IsAlive)",
+                       "result.Receiver == target && result.WasTargetKilled", "2f * ImpactHold - (_clock - start)",
+                       "_holdingImpact = false;", "await Phase(_data.ImpactTime, _data.TotalTime,",
                        "(_data.TotalTime - _data.ImpactTime) / CleaveSpeed", "Close();"],
             "Recovery closes independently of damage hooks")
     phase = block(source, "private Task Phase(")
@@ -282,11 +296,20 @@ def source_checks() -> int:
     sources = {CARD: read(CARD), SEQUENCE: read(SEQUENCE), DATA: read(DATA), VOICE: read(VOICE)}
     for path, gate in ((CARD, card_contract), (SEQUENCE, sequence_contract), (VOICE, voice_contract), (DATA, data_contract)):
         gate(sources[path])
+    cleave = block(read("src/Nodes/Vfx/ShinGetterCombatVfx.cs"), "public static async Task PlayHeavyCleave(")
+    require("DoHitStop" not in cleave and "TimeScale" not in cleave, "Star Slash must not freeze global time")
     mutants = [
+        (card_contract, CARD, "cardPlay.Target.IsHittable", "true"),
+        (sequence_contract, SEQUENCE, "ImpactHold = 0.5f", "ImpactHold = 1f"),
+        (sequence_contract, SEQUENCE, "_holdingImpact || !CombatManager.Instance.IsOverOrEnding", "true"),
+        (sequence_contract, SEQUENCE, "float hit = dragon ? 1.2833f : 1.2333f;", "float hit = 1.2333f;"),
         (card_contract, CARD, "pile.Cards.Count > prefs.MinSelect", "pile.Cards.Count >= prefs.MinSelect"),
         (card_contract, CARD, "if (willChoose && sequence != null)", "if (sequence != null)"),
         (card_contract, CARD, "await sequence.WaitForSelection(preparationVoice);", "_ = sequence.WaitForSelection(preparationVoice);"),
-        (card_contract, CARD, "recovery = sequence.Recover();", "await sequence.Recover();"),
+        (card_contract, CARD, "recovery = sequence.Recover(attack, cardPlay.Target);", "await sequence.Recover(attack, cardPlay.Target);"),
+        (sequence_contract, SEQUENCE, "result.Receiver == target && result.WasTargetKilled", "target.IsDead"),
+        (sequence_contract, SEQUENCE, "e != target && e.IsAlive", "false"),
+        (sequence_contract, SEQUENCE, "2f * ImpactHold - (_clock - start)", "2f * ImpactHold"),
         (card_contract, CARD, "await Task.WhenAll(damage, impactVfx, recovery);", "await damage;"),
         (card_contract, CARD, "await CardSelectCmd.FromCombatPile", "CardSelectCmd.FromCombatPile"),
         (card_contract, CARD, "await sequence.PlayToImpact();", "_ = sequence.PlayToImpact();"),
@@ -360,7 +383,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect-red", metavar="BASELINE_REF")
     parser.add_argument("--source-only", action="store_true")
-    parser.add_argument("--base-game-root", type=Path, default=Path("E:/Work/SlaytheSpare2"))
+    parser.add_argument("--base-game-root", type=Path, default=Path("E:/Work/SlaytheSpare2-115-beta"))
     args = parser.parse_args()
     if args.expect_red:
         baseline = subprocess.run(["git", "show", f"{args.expect_red}:shin-getter-mod-godot/{CARD}"], cwd=REPO,
@@ -378,7 +401,9 @@ def main() -> None:
     native_select = (args.base_game_root / "src/Core/Commands/CardSelectCmd.cs").read_text(encoding="utf-8-sig")
     native_prefs = (args.base_game_root / "src/Core/CardSelection/CardSelectorPrefs.cs").read_text(encoding="utf-8-sig")
     for token in ("if (num == 0)", "!prefs.RequireManualConfirmation && num <= prefs.MinSelect",
-                  "if (Selector != null)", "NCombatPileCardSelectScreen.Create(pile, prefs, filter)",
+                  "CardSelectorStack.GetSelector(player)", "else if (selector != null)",
+                  "else if (ShouldSelectLocalCard(player))", "CardSelectorStack.LocalSelector",
+                  "if (localSelector != null)", "NCombatPileCardSelectScreen.Create(pile, prefs, filter)",
                   "await nCombatPileCardSelectScreen.CardsSelected()"):
         has(native_select, token, "Read-only native selection evidence still matches eligibility")
     has(native_prefs, "RequireManualConfirmation = MinSelect >= 0 && MinSelect != MaxSelect;",
