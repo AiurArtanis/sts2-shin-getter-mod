@@ -89,15 +89,15 @@ public sealed class SGC_StarSlash : ShinGetterCardBase
                 .WithNoAttackerAnim()
                 .Targeting(cardPlay.Target)
                 .WithHitFx("vfx/vfx_giant_horizontal_slash");
-            Task recovery = Task.CompletedTask;
             Task impactVfx = Task.CompletedTask;
             if (sequence != null)
             {
                 // Arm the local hold before Execute can mark combat as ending.
-                recovery = sequence.Recover(attack, cardPlay.Target);
+                sequence.BeginImpact(cardPlay.Target);
                 impactVfx = ShinGetterCombatVfx.PlayHeavyCleave(Owner.Creature, new[] { cardPlay.Target });
             }
             Task damage = attack.Execute(choiceContext);
+            Task recovery = sequence?.Recover(attack, cardPlay.Target, damage) ?? Task.CompletedTask;
             await Task.WhenAll(damage, impactVfx, recovery);
         }
         finally
