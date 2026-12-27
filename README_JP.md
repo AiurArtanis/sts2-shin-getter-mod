@@ -8,17 +8,17 @@
 
 時空を越えた真ゲッターが塔へ挑みます。ゲッター1の爆発力、ゲッター2の高速戦術、ゲッター3の鉄壁の防御を切り替え、最後には真ゲッタードラゴンを目覚めさせてゲッターレイで塔を飲み込みましょう。単なる見た目変更ではなく、変形、デッキ構築、演出が一体となったプレイアブルキャラクターMODです。
 
-> ベータ版対応ソース `v1.4.0-beta.114`（ゲーム `0.114.0`）· Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> ベータ版対応ソース `v1.5.0-beta.115`（ゲーム `0.115.0`）· Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[v1.4.0 リリース](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.4.0) · [114 対応状況：issue#295](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues/295) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[最新版](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [旧バージョン](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
-## 🧪 Betaの保守対象
+## 対応バージョンとダウンロード
 
-- **現在のベータ版対応対象は 0.114.0 です。** [114 Beta 版 ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip)。対応状況は [issue#295](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues/295) を参照してください。113 Beta ブランチは履歴として残しています。
-- 2026-11-13以降、111-betaは履歴としてのみ保持し、新規開発・検証・公開を行いません。既存ブランチと証拠は削除しません。
-- [v1.4.0 リリース](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.4.0) では、ゲーム正式版 `0.111.1` 用と `0.114.0` Beta 用を別々に配布しています。両者を混在させないでください。
-- 過去の正式109版`shin-getter-mod-v1.3.0.zip`と111 Beta版`shin-getter-mod-v1.3.0-beta.111.zip`は[v1.3.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0)にあります。113対応パッケージではありません。
-- 正式版とBeta版の4ファイルを混在させないでください。ゲームブランチ切替後はDLL、PCK、JSON、`mod_image.png`をまとめて上書きし、ゲームを再起動してください。
+- ベータ版 `0.115.0`：ファイル名が `-beta.115.zip` で終わる ZIP を選んでください。
+- 正式版 `0.111.1`：ファイル名に `beta` を含まない ZIP を選んでください。
+- バージョンを切り替えるときは、`ShinGetterMod.dll`、`ShinGetterMod.pck`、`ShinGetterMod.json`、`mod_image.png` の4ファイルをまとめて入れ替え、ゲームを再起動してください。
+- ゲーム正式版 `0.109`：[旧正式版v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip)。
+- ゲーム `0.111 Beta`：[旧v1.3.0の111 Beta用パッケージ](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip)。
 - 既知の外部互換性問題：旧版 `BaseLib 3.3.7` は0.111 Betaで `CardPileCmd.Add` のtranspilerに失敗し、カード使用時に停止する場合があります。BaseLibを更新するか、Beta環境ではBaseLibとその依存Modを無効にしてください。
 
 ## ⚡ 戦闘の核
@@ -39,7 +39,7 @@
 
 ## 📦 収録内容
 
-`v1.4.0-beta.114` の収録内容：
+`v1.5.0-beta.115` の収録内容：
 
 - 4形態と複数の主要メカニクスを扱う**カード82枚**（イベント・生成カードを含む）
 - **レリック16個**、**ポーション7種**、**エンチャント2種**
@@ -52,6 +52,30 @@
 通常の真ゲッターのシングルプレイでは、共通の初対面会話を終えてから竜馬・隼人・弁慶それぞれの会話を選べます。物語は別々に進み、関係の進行はランを越えて保存されます。同じ部屋の再開時には会話を復元します。絆が深まると顔なじみのテーマが現れ、ネオーや建築家には専用会話と過去の物語への言及もあります。
 
 元のイベントの戦闘・報酬・採点は置き換えません。`sgd`コンソールコマンドで絆の進行を確認・設定できますが、進行の変更はデバッグ操作です。
+
+## v1.5.0-beta.115
+
+ゲーム 0.115.0 Beta 向けです。
+
+### ゲームプレイ
+
+- 「ゲッターマンダラ」に鉄ゲッターとゲッターアークの分岐を追加しました。「非進化体」と「予備プラン」はイベントカードとなり、通常のカードプールから外れました。
+- 「非進化体」は進化を得てから敵味方全体を封印します。「予備プラン」は真ゲッター1なら気力、真ゲッター3なら不屈も得られます。
+- ブリッツでは商人に真ゲッター専用の選択肢が加わり、第2幕以降は宝箱から専用レリックを追加で入手できることがあります。「良き市民証」は初回の購入が無料になる代わりに、各幕で商人の報酬をもう1つ選べます。
+
+### 不具合修正
+
+- ランダム選択で真ゲッターに決まった際や、ドレッドモードで、キャラクター選択画面の背景サイズが正しくない不具合を修正しました。
+- 『沙耶の唄』との併用時に、同MODの主要機能が無効になる不具合を修正しました。
+
+### 演出・バランス調整
+
+- アニメーション演出と真ゲッター3のモデルを一新しました。
+- キャラクター選択画面の背景アニメーションを一新しました。「窮地」を使うと、現在の形態に応じたセリフが流れます。
+- 「ポセイドンサンダー」の基礎ダメージを8から7に変更。真ゲッター3では、与えた合計ダメージと同じ値のブロックを得ます。
+- 「ライガーアサルト」の攻撃対象をランダムな敵に変更し、1ヒットのダメージを12から10に調整しました。召喚された敵も含め、1体倒すごとに気力を2得ます。
+- 「闘志」の反撃では「衰退」の追加ダメージもスタックの増加も発生しなくなりました。
+- 「超強気+」で毎ターン手札に加わるカードが「気合」から「気合+」に変わりました。
 
 ## v1.4.0-beta.114
 
@@ -138,25 +162,18 @@ v1.2.2には正式109用と0.111 Beta用の別パッケージがあります。B
 
 ## 🚀 クイックスタート
 
-### リリース版のインストール
+### 手動インストール
 
-1. [v1.2.2 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.2.2) から `shin-getter-mod-v1.2.2.zip` をダウンロードし、`ShinGetterMod.pck`、`ShinGetterMod.dll`、`ShinGetterMod.json`、`mod_image.png` を展開します。
+1. [最新リリース](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) の Assets からゲームのバージョンに合った ZIP をダウンロードし、上記の4ファイルを展開します。
 2. ゲームのMOD読み込みディレクトリに `ShinGetterMod` フォルダーを作成し、4ファイルをまとめて配置します。
 3. ゲームを起動し、**設定 → MOD設定**を開いて、**インストール済みのMOD**から「真盖塔模组」（真ゲッターMOD）を有効にします。
 4. 読み込み確認を承認した後、ゲームを完全に終了して再起動します。新しいランで**真ゲッター**を選択してください。
-
-### 過去の0.111 Beta版（保守終了・113では使用不可）
-
-1. ゲームが **Slay the Spire 2 0.111 Beta** になっていることを確認します。
-2. [v1.3.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0) から過去の `shin-getter-mod-v1.3.0-beta.111.zip` をダウンロードします。
-3. ZIP内の4ファイルを同じ `ShinGetterMod` ディレクトリへすべて上書きします。正式版のDLLとBeta版PCKなどを混在させないでください。
-4. ゲームを完全に終了して再起動し、Modを有効化して新しいランを開始します。
 
 最初のプレイでは、強調表示された形態専用カードを手掛かりにリズムを作り、慣れたら上記のビルドへ進むのがおすすめです。
 
 ### Steam Workshop
 
-Workshop版の公開後は、次の手順でも有効化できます。
+ゲームのバージョンに合った Workshop 版をサブスクライブしてください。
 
 1. MODを購読した後、ゲームを起動します。メインメニューから**設定**を開き、**MOD設定**を選びます。
 2. **インストール済みのMOD**で「真盖塔模组」（真ゲッターMOD）を探し、有効化のチェックを入れます。
@@ -179,7 +196,7 @@ Workshop版の公開後は、次の手順でも有効化できます。
 
 ### 必要な環境
 
-- 本対応ブランチは『Slay the Spire 2』`0.114.0` Beta 向けです。過去の 109・111・113 向けパッケージは 114 では使用しないでください。
+- このブランチは『Slay the Spire 2』ベータ版 `0.115.0` の `sts2.dll` と `0Harmony.dll` でビルドします。正式版や旧ベータ版のファイルは混在させないでください。
 - Godot `4.5.1 Mono`
 - .NET SDK `9`
 - Godotが検証用に読み込めるローカルのゲームプロジェクトディレクトリ

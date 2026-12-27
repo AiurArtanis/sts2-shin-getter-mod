@@ -8,17 +8,17 @@
 
 让真盖塔穿越时空登上高塔。切换一号机的爆发、二号机的高速战术与三号机的钢铁防线，最终唤醒真盖塔龙，用盖塔射线吞没高塔。这里不是换一张角色皮肤，而是一套围绕变形、卡组与演出共同运转的玩法型角色 Mod。
 
-> Beta 适配源码 `v1.4.0-beta.114`（游戏 `0.114.0`）· Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> Beta 适配源码 `v1.5.0-beta.115`（游戏 `0.115.0`）· Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[v1.4.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.4.0) · [114 适配：issue#295](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues/295) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[最新下载](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [历史版本](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
-## 🧪 Beta维护目标
+## 版本与下载
 
-- **当前 Beta 目标：0.114.0。** [114 Beta ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip)，兼容适配见 [issue#295](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues/295)。113 Beta 源码分支仅作历史保留。
-- 自2026-11-13起，111-beta仅保留历史，不再追加开发、验证或发布，不删除旧分支和证据。
-- [v1.4.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.4.0) 同时提供游戏正式 `0.111.1` 和 `0.114.0` Beta 包。不要混用。
-- 已发布的历史正式109包 `shin-getter-mod-v1.3.0.zip` 与111 Beta包 `shin-getter-mod-v1.3.0-beta.111.zip` 均在[v1.3.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0)；它们不是113兼容包。
-- 正式版与 Beta 版四件套不能混用。切换游戏分支后，请完整覆盖 DLL、PCK、JSON 与 `mod_image.png`，然后重启游戏。
+- 游戏 `0.115.0 Beta`：选择以 `-beta.115.zip` 结尾的 ZIP。
+- 游戏正式版 `0.111.1`：选择文件名不含 `beta` 的 ZIP。
+- 切换游戏版本时，完整替换 `ShinGetterMod.dll`、`ShinGetterMod.pck`、`ShinGetterMod.json` 和 `mod_image.png`，再重启游戏。
+- 游戏正式 `0.109`：[历史正式包 v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip)。
+- 游戏 `0.111 Beta`：[历史 111 Beta 包 v1.3.0](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip)。
 - 已知外部兼容问题：旧版 `BaseLib 3.3.7` 在 0.111 Beta 中会因 `CardPileCmd.Add` transpiler 失败导致出牌卡住。请更新 BaseLib，或在 Beta 环境中禁用 BaseLib 及依赖它的模组。
 
 ## ⚡ 战斗核心
@@ -39,7 +39,7 @@
 
 ## 📦 内容一览
 
-`v1.4.0-beta.114` 收录：
+`v1.5.0-beta.115` 收录：
 
 - **82 张卡牌**（含事件与衍生卡），覆盖四种形态与多套核心机制
 - **16 个遗物**、**7 瓶药水**、**2 个附魔**
@@ -52,6 +52,30 @@
 在普通真盖塔单人局中，先与先古之民完成共同初见，再分别选择龙马、隼人或弁庆交流。三人的故事各自递进，关系进度会跨局保留；同房读档会恢复本次交谈。完成羁绊后还会出现熟人主题，涅奥和建筑师也有专属对白与前情回响。
 
 这些故事不替换原事件的战斗、奖励或评分。`sgd`控制台指令用于查看和构造羁绊进度；修改进度属于调试操作。
+
+## v1.5.0-beta.115
+
+适用于游戏 0.115.0 Beta。
+
+### 玩法
+
+- 「盖塔曼陀罗」新增铁盖塔和盖塔 Arc 两个分支。「不进化体」和「备用方案」改为事件牌，移出普通卡池。
+- 「不进化体」先获得进化，再封印敌我全体。「备用方案」在一号机形态下额外获得气力，三号机形态下额外获得不屈。
+- 极速模式：商店新增真盖塔专属选项，第二幕起的宝箱有机会额外开出专属遗物。「良好市民证」不再免单，改为每幕可多选 1 项商人奖励。
+
+### BUG 修复
+
+- 修复随机选人和恐惧模式下真盖塔选角背景尺寸异常的问题。
+- 修复与《沙耶之歌》同时启用时沙耶核心功能失效的问题。
+
+### 演出与平衡调整
+
+- 重做动画演出和三号机建模。
+- 更新角色选择页动态背景。打出「绝境」时，台词随当前形态变化。
+- 「波塞冬雷霆」基础伤害从 8 降至 7。三号机获得等同于本次伤害总量的格挡。
+- 「狮虎突击」改为随机攻击，每次伤害从 12 降至 10。每击杀一名敌人获得 2 点气力，召唤物也计入。
+- 「斗志」的反击不再触发「衰退」的额外伤害或叠层。
+- 「超强气+」每回合生成的「气势」改为「气势+」。
 
 ## v1.4.0-beta.114
 
@@ -138,25 +162,18 @@ v1.2.2同时提供正式109与0.111 Beta独立四件套；Beta版也包含本次
 
 ## 🚀 快速上手
 
-### 安装发布版
+### 手动安装
 
-1. 从 [v1.2.2 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.2.2) 下载 `shin-getter-mod-v1.2.2.zip`，解压得到 `ShinGetterMod.pck`、`ShinGetterMod.dll`、`ShinGetterMod.json` 与 `mod_image.png`。
+1. 在[最新版本](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest)的 Assets 中选择与游戏版本对应的 ZIP，解压后确认包含上述四个文件。
 2. 在游戏的模组加载目录中创建 `ShinGetterMod` 子目录，并将四个文件放在一起。
 3. 启动游戏，从主菜单进入**设置 → 模组设置**，在**已下载的模组**中启用“真盖塔模组”。
 4. 确认加载提示后完全退出并重新启动游戏。新开一局，选择**真盖塔**即可开始。
-
-### 历史0.111 Beta包（已停止维护，不适用于113）
-
-1. 确认游戏已切换到 **Slay the Spire 2 0.111 Beta**。
-2. 从 [v1.3.0 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.3.0) 下载历史包 `shin-getter-mod-v1.3.0-beta.111.zip`。
-3. 将 ZIP 内四个文件完整覆盖到同一个 `ShinGetterMod` 目录；不要与正式版的 DLL／PCK 混搭。
-4. 完全退出并重新启动游戏，再启用模组并新开一局。
 
 首次游玩时，优先观察形态专属卡的高亮提示，围绕当前形态建立节奏，再逐步尝试上面的构筑路线。
 
 ### 创意工坊
 
-创意工坊版本发布后，也可以按下面步骤启用：
+在创意工坊订阅与你的游戏版本对应的模组：
 
 1. 订阅 Mod 后启动游戏；从主菜单进入**设置**，选择**模组设置**。
 2. 在**已下载的模组**列表中找到“真盖塔模组”，勾选它的启用框。
@@ -179,7 +196,7 @@ v1.2.2同时提供正式109与0.111 Beta独立四件套；Beta版也包含本次
 
 ### 环境要求
 
-- 本适配支线面向《杀戮尖塔2》`0.114.0` Beta；历史 109、111 和 113 包不能用于 114。
+- 本分支使用《杀戮尖塔 2》`0.115.0` Beta 的 `sts2.dll` 和 `0Harmony.dll`。不要与正式版或旧 Beta 的程序集混用。
 - Godot `4.5.1 Mono`
 - .NET SDK `9`
 - 本机可供 Godot 加载验证的游戏工程目录
