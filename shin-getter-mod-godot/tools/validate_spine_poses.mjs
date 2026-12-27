@@ -20,7 +20,20 @@ for(const [actor,tag] of Object.entries(tags)){
     const w=file.readUInt32BE(16),h=file.readUInt32BE(20);
     go(BaseTexture.fromBuffer(new Uint8Array(4),w,h,{resolution:1}));
  });
- const data=new legacy.SkeletonJson(new legacy.AtlasAttachmentLoader(atlas)).readSkeletonData(JSON.parse(read(src+'.json')));
+ const source=JSON.parse(read(src+'.json'));
+ if(actor==='getter_two'){
+   // issue#329: validate against the linear author scales, not the rounded 3.8 export.
+   const author=JSON.parse(read(resolve(base,'native',tag,actor,actor+'.json')));
+   for(const bone of ['thigh_near','foot_near']){
+     const keys=source.animations.idle.bones[bone].scale;
+     const original=author.animations.idle.bones[bone].scale;
+     assert.equal(keys.length,original.length);
+     source.animations.idle.bones[bone].scale=keys.map(({time},i)=>({
+       time:time??0,x:original[i].x,y:original[i].y
+     }));
+   }
+ }
+ const data=new legacy.SkeletonJson(new legacy.AtlasAttachmentLoader(atlas)).readSkeletonData(source);
  const a=new modern.TextureAtlas(read(dst+'.atlas.txt'));
  for(const page of a.pages){
     const img=fs.readFileSync(resolve(dst,'..',page.name));
