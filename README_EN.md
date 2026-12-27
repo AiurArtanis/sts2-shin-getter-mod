@@ -65,6 +65,9 @@ For game version 0.115.0 Beta.
 
 ### Bug Fixes
 
+- Fixed a bug where a multi-hit attack could trigger a no-damage voice line even when you lost HP.
+- Fixed repeated voice lines when an enemy summons several allies in one move or you defeat several enemies at once.
+- Smoothed out follow-up attacks when Shin Getter 3 uses Getter Missile and fixed a brief screen blackout at launch.
 - Fixed the size of the Shin Getter selection background when revealing a random character and in Dread mode.
 - Fixed a conflict that disabled core features of Saya no Uta when both mods were enabled.
 
@@ -72,10 +75,12 @@ For game version 0.115.0 Beta.
 
 - Reworked the animations and the Shin Getter 3 model.
 - Redesigned the animated character select background. Desperation now plays a voice line that matches your current form.
+- Stoner Sunshine now aims at the center of a lone enemy or the middle of a group. When caught between two claws, it aims at the one you face.
 - Poseidon Thunder: Base damage reduced from 8 to 7. Shin Getter 3 gains Block equal to the total damage dealt by this attack.
 - Liger Assault now hits random enemies for 10 damage per hit, down from 12. Gain 2 Ki for each enemy killed, including summons.
 - Fighting Spirit counters no longer trigger Wane's bonus damage or add stacks of Wane.
 - Super Spirit+ now creates Spirit+ instead of Spirit each turn.
+- Open Get now evades attacks only during the enemy turn.
 
 ## v1.4.0-beta.114
 
