@@ -40,7 +40,13 @@ public sealed class SGC_StarSlash : ShinGetterCardBase
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        ArgumentNullException.ThrowIfNull(cardPlay.Target, "cardPlay.Target");
+        if (cardPlay.Target == null) return;
+        var combat = Owner.Creature.CombatState;
+        bool CanStrike() => combat != null && Owner.Creature.CombatState == combat
+            && Owner.Creature.IsAlive && !CombatManager.Instance.IsOverOrEnding
+            && cardPlay.Target.CombatState == combat && combat.ContainsCreature(cardPlay.Target)
+            && cardPlay.Target.Side == CombatSide.Enemy && cardPlay.Target.IsAlive && cardPlay.Target.IsHittable;
+        if (!CanStrike()) return;
         var pile = PileType.Draw.GetPile(Owner);
         var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, DynamicVars.Cards.IntValue);
         // Same auto-select boundary as the native command; do not add a forced manual prompt.
@@ -56,10 +62,10 @@ public sealed class SGC_StarSlash : ShinGetterCardBase
                 Task preparationVoice = ShinGetterVoiceService.TryPlayStarSlashPreparation(this);
                 await sequence.WaitForSelection(preparationVoice);
             }
-            if (Owner.Creature.IsDead || CombatManager.Instance.IsOverOrEnding) return;
+            if (!CanStrike()) return;
             var selected = (await CardSelectCmd.FromCombatPile(choiceContext, pile, Owner, prefs)).ToList();
             ShinGetterVoiceService.FinishStarSlashPreparation(Owner);
-            if (Owner.Creature.IsDead || CombatManager.Instance.IsOverOrEnding) return;
+            if (!CanStrike()) return;
             ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out float voiceDuration);
             sequence?.Confirm(voiceDuration);
 
@@ -68,26 +74,30 @@ public sealed class SGC_StarSlash : ShinGetterCardBase
             {
                 await CardCmd.Exhaust(choiceContext, card);
             }
-            if (Owner.Creature.IsDead || CombatManager.Instance.IsOverOrEnding) return;
+            if (!CanStrike()) return;
 
             ShinGetterCombatVfx.FlashHotBloodIcon(Owner.Creature);
             if (HasForm(Owner, ShinGetterForm.Getter1))
                 await PowerCmd.Apply<SGP_HotBlood>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);
 
+            if (!CanStrike()) return;
+            if (sequence != null) await sequence.PlayToImpact();
+            else await PlayLegacyAnimationToImpact(cardPlay.Target);
+            if (!CanStrike()) return;
+
+            var attack = DamageCmd.Attack(DynamicVars.Damage.BaseValue + stackedValue).FromCard(this, cardPlay)
+                .WithNoAttackerAnim()
+                .Targeting(cardPlay.Target)
+                .WithHitFx("vfx/vfx_giant_horizontal_slash");
             Task recovery = Task.CompletedTask;
             Task impactVfx = Task.CompletedTask;
             if (sequence != null)
             {
-                await sequence.PlayToImpact();
-                if (Owner.Creature.IsDead || CombatManager.Instance.IsOverOrEnding) return;
-                recovery = sequence.Recover();
+                // Arm the local hold before Execute can mark combat as ending.
+                recovery = sequence.Recover(attack, cardPlay.Target);
                 impactVfx = ShinGetterCombatVfx.PlayHeavyCleave(Owner.Creature, new[] { cardPlay.Target });
             }
-            else await PlayLegacyAnimationToImpact(cardPlay.Target);
-            Task damage = DamageCmd.Attack(DynamicVars.Damage.BaseValue + stackedValue).FromCard(this, cardPlay)
-                .WithNoAttackerAnim()
-                .Targeting(cardPlay.Target)
-                .WithHitFx("vfx/vfx_giant_horizontal_slash").Execute(choiceContext);
+            Task damage = attack.Execute(choiceContext);
             await Task.WhenAll(damage, impactVfx, recovery);
         }
         finally

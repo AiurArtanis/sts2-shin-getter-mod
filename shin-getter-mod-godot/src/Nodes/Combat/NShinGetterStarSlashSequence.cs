@@ -5,12 +5,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using ShinGetterMod.Audio;
+using ShinGetterMod.Nodes.Vfx;
 using ShinGetterMod.Models.Powers;
 
 namespace ShinGetterMod.Nodes.Combat;
@@ -19,6 +22,10 @@ internal partial class NShinGetterStarSlashSequence : Node2D
 {
     private const string OwnerMeta = "shin_getter_star_slash_owner";
     private const float CleaveSpeed = 1.5f;
+    private const float ImpactHold = 0.5f;
+    private CombatId? _combatId;
+    private NCombatRoom? _room;
+    private bool _holdingImpact;
     private readonly TaskCompletionSource<bool> _ended = new();
     private AnimatedSprite2D _sprite = null!;
     private Player _player = null!;
@@ -69,7 +76,8 @@ internal partial class NShinGetterStarSlashSequence : Node2D
             return null;
         bool dragon = player.Creature.HasPower<SGP_ShinForm>();
         if (!dragon && !player.Creature.HasPower<SGP_ShinGetterOne>()) return null;
-        var node = NCombatRoom.Instance?.GetCreatureNode(player.Creature);
+        var room = NCombatRoom.Instance;
+        var node = room?.GetCreatureNode(player.Creature);
         var sprite = node?.Visuals.GetNodeOrNull<AnimatedSprite2D>(dragon ? "Visuals/ShinDragon" : "Visuals/GetterOne");
         if (sprite == null || !NShinGetterShiningSparkSequence.IsActuallyVisible(sprite)
             || IsControlling(sprite) || NShinGetterShiningSparkSequence.IsControlling(sprite)) return null;
@@ -87,6 +95,7 @@ internal partial class NShinGetterStarSlashSequence : Node2D
         var sequence = new NShinGetterStarSlashSequence
         {
             Name = "ShinGetterStarSlashSequence", _sprite = sprite, _player = player, _data = data,
+            _combatId = CombatManager.Instance.CurrentCombatId, _room = room,
             _ensureIdle = dragon ? NShinGetterSpriteSequence.EnsureShinDragonIdleLoaded
                 : NShinGetterSpriteSequence.EnsureIdleLoaded,
         };
@@ -123,9 +132,25 @@ internal partial class NShinGetterStarSlashSequence : Node2D
             (_data.ImpactTime - _data.HoldTime) / CleaveSpeed);
     }
 
-    public async Task Recover()
+    public async Task Recover(AttackCommand attack, Creature target)
     {
         if (_closed) return;
+        // Capture the roster before the strike: killing a leader can auto-kill
+        // its surviving minions. Combat ending alone is not proof of a final hit.
+        var combat = _player.Creature.CombatState;
+        bool soleEnemy = combat != null && !combat.Enemies.Any(e => e != target && e.IsAlive);
+        _holdingImpact = true;
+        float start = _clock;
+        await Phase(_data.ImpactTime, _data.ImpactTime, ImpactHold);
+        if (_closed) return;
+        if (soleEnemy && target.IsDead && !combat!.Enemies.Any(e => e.IsAlive)
+            && attack.Results.SelectMany(hit => hit).Any(result => result.Receiver == target && result.WasTargetKilled))
+        {
+            float remaining = 2f * ImpactHold - (_clock - start);
+            if (remaining > 0f) await Phase(_data.ImpactTime, _data.ImpactTime, remaining);
+        }
+        _holdingImpact = false;
+        if (_closed || CombatManager.Instance.IsOverOrEnding) { Close(); return; }
         await Phase(_data.ImpactTime, _data.TotalTime, (_data.TotalTime - _data.ImpactTime) / CleaveSpeed);
         Close(); // Return to idle even if damage hooks are still completing.
     }
@@ -453,7 +478,9 @@ internal partial class NShinGetterStarSlashSequence : Node2D
     private bool CanContinue() => OwnsSprite() && _sprite.IsInsideTree()
         && NShinGetterShiningSparkSequence.IsActuallyVisible(_sprite) && !_player.Creature.IsDead
         && _sprite.Animation == NShinGetterSpriteSequence.StarSlashAnimationName
-        && !CombatManager.Instance.IsOverOrEnding;
+        && !_sprite.IsQueuedForDeletion() && !IsQueuedForDeletion()
+        && ShinGetterCombatVfx.IsCurrentRoom(_room) && CombatManager.Instance.IsCurrentLiveCombat(_combatId)
+        && (_holdingImpact || !CombatManager.Instance.IsOverOrEnding);
 
     internal static bool IsControlling(AnimatedSprite2D sprite) => sprite.HasMeta(OwnerMeta);
     private bool OwnsSprite() => GodotObject.IsInstanceValid(_sprite) && _sprite.HasMeta(OwnerMeta)
@@ -477,7 +504,7 @@ internal partial class NShinGetterStarSlashSequence : Node2D
             _sprite.RemoveMeta(OwnerMeta);
             if (_sprite.IsInsideTree() && _sprite.IsVisibleInTree() && !_player.Creature.IsDead
                 && _sprite.Animation == NShinGetterSpriteSequence.StarSlashAnimationName
-                && CombatManager.Instance.IsInProgress)
+                && ShinGetterCombatVfx.IsCurrentRoom(_room) && CombatManager.Instance.IsCurrentLiveCombat(_combatId))
                 NShinGetterSpriteAnimationStateMachine.PlayIdle(_sprite, _ensureIdle);
         }
         _phaseDone?.TrySetResult(false);
