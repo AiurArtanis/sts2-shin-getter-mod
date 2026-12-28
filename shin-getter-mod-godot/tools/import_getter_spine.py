@@ -42,6 +42,23 @@ def curves(keys, values):
         key["curve"] = [round(x, 7) for x in points]
 
 
+def restore_idle_leg(rig, author):
+    """issue#329: 3.8 JSON rounds scale to .001, amplified by the nearly straight IK leg."""
+    for bone in ("thigh_near", "foot_near"):
+        exported = rig["animations"]["idle"]["bones"][bone]["scale"]
+        original = author["animations"]["idle"]["bones"][bone]["scale"]
+        if len(exported) != len(original):
+            raise ValueError(f"getter_two idle key count mismatch: {bone}")
+        for key, src in zip(exported, original):
+            if ("curve" in src or key.get("curve") not in (None, "stepped")
+                    or abs(key.get("time", 0) - src["time"]) > 0.000051
+                    or any(abs(key.get(axis, 1) - src[axis]) > 0.000501 for axis in ("x", "y"))):
+                raise ValueError(f"getter_two idle source mismatch: {bone} at {src['time']}")
+            # The editor marks some equal rounded values stepped. The author keys are linear.
+            key.pop("curve", None)
+            key.update(x=src["x"], y=src["y"])
+
+
 def convert(rig):
     assert rig["skeleton"]["spine"] == "3.8.75"
     rig["skeleton"] = {"spine": "4.2.40"}
@@ -112,7 +129,10 @@ def main():
         target = args.destination / name
         target.mkdir(parents=True, exist_ok=True)
         original = (source / (name + ".json")).read_bytes()
-        result = convert(json.loads(original))
+        rig = json.loads(original)
+        if name == "getter_two":
+            restore_idle_leg(rig, json.loads((source.parent / "getter_two.json").read_bytes()))
+        result = convert(rig)
         (target / (name + ".spjson")).write_text(result, encoding="utf-8", newline="\n")
         atlas(source, target, name)
         print(name, revision, hashlib.sha256(original).hexdigest(), flush=True)
