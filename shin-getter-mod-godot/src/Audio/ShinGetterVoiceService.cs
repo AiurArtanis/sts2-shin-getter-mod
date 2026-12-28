@@ -35,7 +35,6 @@ namespace ShinGetterMod.Audio;
 internal static class CombatVoiceBatches
 {
     internal static readonly AsyncLocal<AttackCommand?> Incoming = new();
-    internal static readonly AsyncLocal<HashSet<ICombatState>?> Summons = new();
     internal static readonly AsyncLocal<HashSet<Player>?> Kills = new();
 }
 
@@ -571,21 +570,53 @@ internal static class ShinGetterVoiceService
     {
         if (creature.Side != CombatSide.Enemy
             || !CombatManager.Instance.IsInProgress
+            || CombatManager.Instance.IsOverOrEnding
             || creature.CombatState == null)
         {
             return;
         }
 
-        var batch = CombatVoiceBatches.Summons.Value;
-        if (batch?.Contains(creature.CombatState) == true)
-            return;
-
         VoiceLine line = Lines[ShinGetterVoiceCue.EnemySummon];
         Player? player = creature.CombatState.Players.FirstOrDefault(candidate =>
             candidate.Character is ShinGetter && candidate.Creature.IsAlive
             && IsRequiredFormActive(candidate, line) && CanClaimVoiceCue(candidate, ShinGetterVoiceCue.EnemySummon));
-        if (player != null && TryPlayOneTime(player, line))
-            batch?.Add(creature.CombatState);
+        if (player != null && !IsEventVoiceBusy(PlaybackStates.GetOrCreateValue(player), ShinGetterVoiceCue.EnemySummon))
+            TryPlayOneTime(player, line);
+    }
+
+    private static bool IsEventVoiceBusy(VoicePlaybackState state, ShinGetterVoiceCue cue)
+    {
+        return (state.EventCue == cue && state.EventPlayer is { } audio
+                && GodotObject.IsInstanceValid(audio) && audio.Playing)
+            || state.PendingKillVoiceLines.Any(line => line.Cue == cue);
+    }
+
+    private static void ReleaseEventPlayer(VoicePlaybackState state, AudioStreamPlayer audioPlayer)
+    {
+        if (state.EventPlayer != audioPlayer)
+            return;
+
+        state.EventPlayer = null;
+        state.EventCue = null;
+        state.ActiveVoicePlayers.Remove(audioPlayer);
+    }
+
+    internal static void StopCombatEventVoices(Player player)
+    {
+        if (!PlaybackStates.TryGetValue(player, out var state))
+            return;
+
+        state.PendingKillVoiceLines.Clear();
+        if (state.EventPlayer is not { } audio)
+            return;
+        ReleaseEventPlayer(state, audio);
+        if (GodotObject.IsInstanceValid(audio))
+        {
+            audio.Stop();
+            audio.QueueFree();
+        }
+        if (state.EventSubtitleGeneration == state.SubtitleGeneration)
+            StopCurrentSubtitle(state);
     }
 
     internal static void OnAfterDamageGiven(
@@ -881,10 +912,11 @@ internal static class ShinGetterVoiceService
             return false;
 
         VoiceLine selected = candidates[Random.Shared.Next(candidates.Count)];
-        if (selected.Cue is not { } cue || !TryClaimVoiceCue(player, cue))
+        VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
+        // Do not reroll a duplicate into another line or spend a once-per-combat cue.
+        if (selected.Cue is not { } cue || IsEventVoiceBusy(state, cue) || !TryClaimVoiceCue(player, cue))
             return false;
 
-        VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
         state.PendingKillVoiceLines.Enqueue(selected);
         TryStartNextQueuedKillVoice(player, state);
         return true;
@@ -892,7 +924,8 @@ internal static class ShinGetterVoiceService
 
     private static void TryStartNextQueuedKillVoice(Player player, VoicePlaybackState state)
     {
-        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding)
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding
+            || ShinGetterChunibyoConfigService.Current.VoiceMode == ShinGetterVoiceMode.Silent)
         {
             state.PendingKillVoiceLines.Clear();
             return;
@@ -943,10 +976,15 @@ internal static class ShinGetterVoiceService
         if (!ignoreRequiredForm && !IsRequiredFormActive(player, line))
             return false;
 
-        if (!TryPlayVoiceAudio(player, AudioRoot + line.AudioFile, line.Category, out durationSeconds))
+        if (!TryPlayVoiceAudio(player, line, out durationSeconds))
             return false;
 
         PlaySubtitle(player, line.LocalizationKey, durationSeconds, line.Category);
+        if (line.Category == VoicePlaybackCategory.InterruptingNonCard)
+        {
+            VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
+            state.EventSubtitleGeneration = state.SubtitleGeneration;
+        }
         return true;
     }
 
@@ -956,8 +994,7 @@ internal static class ShinGetterVoiceService
 
     private static bool TryPlayVoiceAudio(
         Player player,
-        string path,
-        VoicePlaybackCategory category,
+        VoiceLine line,
         out float durationSeconds,
         float volume = 1f)
     {
@@ -965,7 +1002,8 @@ internal static class ShinGetterVoiceService
         if (NonInteractiveMode.IsActive)
             return false;
 
-        AudioStream? stream = ResourceLoader.Load<AudioStream>(path);
+        VoicePlaybackCategory category = line.Category;
+        AudioStream? stream = ResourceLoader.Load<AudioStream>(AudioRoot + line.AudioFile);
         if (stream == null || Engine.GetMainLoop() is not SceneTree sceneTree)
             return false;
 
@@ -994,6 +1032,14 @@ internal static class ShinGetterVoiceService
             VolumeDb = Mathf.LinearToDb(volume),
         };
         state.ActiveVoicePlayers.Add(audioPlayer);
+        // Interrupting event lines stop their predecessor; a late exit must not
+        // unlock a newer player for the same cue.
+        if (category == VoicePlaybackCategory.InterruptingNonCard)
+        {
+            state.EventCue = line.Cue;
+            state.EventPlayer = audioPlayer;
+            audioPlayer.TreeExiting += () => ReleaseEventPlayer(state, audioPlayer);
+        }
         TaskCompletionSource<bool>? preparationDone = null;
         if (category == VoicePlaybackCategory.StarSlashPreparation)
         {
@@ -1017,6 +1063,7 @@ internal static class ShinGetterVoiceService
 
         audioPlayer.Finished += () =>
         {
+            ReleaseEventPlayer(state, audioPlayer);
             state.ActiveVoicePlayers.Remove(audioPlayer);
             if (state.StarSlashPreparationPlayer == audioPlayer)
             {
@@ -1095,6 +1142,8 @@ internal static class ShinGetterVoiceService
         finally
         {
             state.ActiveVoicePlayers.Clear();
+            state.EventPlayer = null;
+            state.EventCue = null;
             state.ActiveDamageResponsePlayer = null;
             state.NoLossPlayer = null;
             state.NoLossSubtitleGeneration = -1;
@@ -1343,6 +1392,9 @@ internal static class ShinGetterVoiceService
         public NSpeechBubbleVfx? StarSlashPreparationSubtitle;
         public readonly List<AudioStreamPlayer> ActiveVoicePlayers = new();
         public readonly Queue<VoiceLine> PendingKillVoiceLines = new();
+        public ShinGetterVoiceCue? EventCue;
+        public AudioStreamPlayer? EventPlayer;
+        public int EventSubtitleGeneration = -1;
         public bool IsStoppingVoiceAudio;
         public AudioStreamPlayer? ActiveDamageResponsePlayer;
         public AudioStreamPlayer? NoLossPlayer;
