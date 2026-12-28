@@ -101,11 +101,11 @@ public static partial class NShinGetterStaticVisuals
         return TryPlayVisibleActionAnimation(getterOneAnimation, trigger, NShinGetterSpriteSequence.EnsureLoaded);
     }
 
-    internal static void DeferProtectedHit(Creature creature)
+    internal static void ReactToDamage(Creature creature)
     {
         if (NCombatRoom.Instance?.GetCreatureNode(creature) is { } node
             && TryGetVisibleFormAnimation(node, out var form))
-            NShinGetterSpriteAnimationStateMachine.DeferProtectedHit(form.Sprite, form.EnsureLoaded);
+            NShinGetterSpriteAnimationStateMachine.ReactToDamage(form.Sprite, form.EnsureLoaded);
     }
 
     public static bool TryPlayCreatureActionAnimation(Creature creature, string trigger)
