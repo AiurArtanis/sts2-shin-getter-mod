@@ -227,7 +227,9 @@ internal sealed partial class NShinGetterSpine : Node2D
             ("SGC_GetterMissile", "GetterThree") => "missile_storm",
             ("SGC_Avalanche", "GetterThree") => "daisetsuzan",
             ("SGC_GetterClaw" or "SGC_GetterChop" or "SGC_Avalanche", "GetterTwo") => "claw_slash",
-            ("SGC_HurricaneStrike" or "SGC_TornadoDrill" or "SGC_TripleCyclone", "GetterTwo") => "plasma_drill_hurricane",
+            // Getter Two's drill is its regular attack. Keep the card lock through the native attack trigger.
+            ("SGC_TornadoDrill", "GetterTwo") => "attack",
+            ("SGC_HurricaneStrike" or "SGC_TripleCyclone", "GetterTwo") => "plasma_drill_hurricane",
             ("SGC_TripleCyclone", "GetterThree") => "cast",
             ("SGC_TripleCyclone", "ShinDragon") => "cyclone",
             ("SGC_PoseidonThunder", "ShinDragon") => "thunder",
@@ -235,7 +237,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             ("SGC_ShinForm", "GetterOne" or "GetterTwo" or "GetterThree") => "evolve_dragon",
             _ => null
         };
-        return clip is null or "cast" or "cyclone" ? clip : Prepare(sprite, clip);
+        return clip is null or "attack" or "cast" or "cyclone" ? clip : Prepare(sprite, clip);
     }
 
     private static readonly string[] Hosts = { "GetterOne", "GetterTwo", "GetterThree", "ShinDragon" };
