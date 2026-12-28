@@ -18,6 +18,8 @@ internal static class NShinGetterSpriteSequence
     private static readonly (string Directory, int MaxFrames)[] StartupPreloadSources =
     {
         (AttackFrameDirectory, AttackMaxFrames),
+        // Missile Storm can hand off to the ordinary attack mid-salvo.
+        (GetterThreeAttackFrameDirectory, GetterThreeAttackMaxFrames),
         (ShinDragonIdleFrameDirectory, ShinDragonIdleMaxFrames),
         (GetterOneFusionFrameDirectory, FusionMaxFrames),
         (GetterTwoFusionFrameDirectory, FusionMaxFrames),

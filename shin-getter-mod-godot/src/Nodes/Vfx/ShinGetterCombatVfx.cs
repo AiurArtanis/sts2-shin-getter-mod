@@ -7,6 +7,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -148,6 +149,18 @@ internal static partial class ShinGetterCombatVfx
         NGame.Instance?.ScreenShake(ShakeStrength.Strong, ShakeDuration.Short);
     }
 
+    public static async Task PlayMissileIgnition(Creature owner)
+    {
+        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
+        if (ownerNode == null)
+            return;
+
+        // Keep the launch local: the Test Subject backdrop dims the entire room.
+        AddSpiral(ownerNode.VfxSpawnPosition, HotBloodOrange);
+        AddFlash(ownerNode.VfxSpawnPosition, HotBloodOrange, 160f, 0.35f);
+        await Cmd.Wait(0.75f);
+    }
+
     public static async Task PlayBurningGrowl(Creature owner)
     {
         NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
@@ -197,22 +210,43 @@ internal static partial class ShinGetterCombatVfx
         await Cmd.Wait(0.22f);
     }
 
+    private static Vector2? SunshineDestination(NCombatRoom room, Creature owner, IEnumerable<Creature> targets)
+    {
+        if (!IsCurrentRoom(room)
+            || owner.CombatState is not { } combat || !combat.ContainsCreature(owner)) return null;
+        var facing = owner.GetPower<SurroundedPower>()?.Facing;
+        Vector2 sum = Vector2.Zero;
+        int count = 0;
+        foreach (Creature target in targets)
+        {
+            if (target.CombatState != combat || !combat.ContainsCreature(target) || target.Side == owner.Side
+                || !target.IsAlive || !target.IsHittable) continue;
+            NCreature? node = room.GetCreatureNode(target);
+            if (!GodotObject.IsInstanceValid(node) || node.IsQueuedForDeletion() || !node.IsVisibleInTree()
+                || !GodotObject.IsInstanceValid(node.Hitbox) || node.Hitbox.IsQueuedForDeletion()
+                || !node.Hitbox.IsInsideTree() || !node.Hitbox.GetRect().HasArea()) continue;
+            // NCreature updates this rectangle from the model's current %Bounds.
+            Vector2 center = node.Hitbox.GetGlobalTransform() * (node.Hitbox.Size * 0.5f);
+            if (!center.IsFinite()) continue;
+            if ((facing == SurroundedPower.Direction.Left && target.HasPower<BackAttackLeftPower>())
+                || (facing == SurroundedPower.Direction.Right && target.HasPower<BackAttackRightPower>()))
+                return center;
+            sum += center;
+            count++;
+        }
+        return count == 0 ? null : sum / count;
+    }
+
     public static async Task PlayEnergyBall(Creature owner, IEnumerable<Creature> targets)
     {
-        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
-        List<Vector2> targetPositions = targets
-            .Where(target => target.IsAlive)
-            .Select(target => NCombatRoom.Instance?.GetCreatureNode(target)?.VfxSpawnPosition)
-            .OfType<Vector2>()
-            .ToList();
-        if (ownerNode == null || targetPositions.Count == 0)
-            return;
+        var room = NCombatRoom.Instance;
+        if (!IsCurrentRoom(room) || room!.GetCreatureNode(owner) is not { } ownerNode
+            || SunshineDestination(room, owner, targets) is not { } destination) return;
 
         Vector2 source = ownerNode.VfxSpawnPosition;
-        Vector2 destination = targetPositions.Aggregate(Vector2.Zero, (sum, pos) => sum + pos) / targetPositions.Count;
         Node2D ball = CreateSolarEnergyBall();
         ball.GlobalPosition = source + Vector2.Up * 18f;
-        NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(ball);
+        room.CombatVfxContainer.AddChildSafely(ball);
 
         Tween tween = ball.CreateTween();
         tween.TweenProperty(ball, "scale", Vector2.One * 1.75f, 0.78f).From(Vector2.One * 0.08f)
@@ -222,8 +256,8 @@ internal static partial class ShinGetterCombatVfx
         tween.TweenCallback(Callable.From(ball.QueueFreeSafely));
         await Cmd.Wait(1.2f);
 
-        foreach (Vector2 pos in targetPositions)
-            AddFlash(pos, SolarOrange, 155f, 0.26f);
+        if (!IsCurrentRoom(room)) return;
+        AddFlash(destination, SolarOrange, 155f, 0.26f);
         NGame.Instance?.ScreenShake(ShakeStrength.Strong, ShakeDuration.Short);
     }
 
@@ -232,21 +266,23 @@ internal static partial class ShinGetterCombatVfx
         IEnumerable<Creature> targets,
         float sequenceDurationSeconds)
     {
-        NCreature? ownerNode = NCombatRoom.Instance?.GetCreatureNode(owner);
-        List<Vector2> targetPositions = targets
-            .Where(target => target.IsAlive)
-            .Select(target => NCombatRoom.Instance?.GetCreatureNode(target)?.VfxSpawnPosition)
-            .OfType<Vector2>()
-            .ToList();
-        if (ownerNode == null || targetPositions.Count == 0)
-            return;
-
+        var room = NCombatRoom.Instance;
+        if (!IsCurrentRoom(room) || room!.GetCreatureNode(owner) is not { } ownerNode) return;
         const int frameCount = 90;
         const int chargeStartFrame = 30;
         const int lightningStartFrame = 45;
         const int launchFrame = 63;
         const int impactFrame = 71;
         float totalDuration = Math.Max(2.6f, sequenceDurationSeconds);
+        if (NShinGetterSpine.TryAimSunshine(ownerNode, () => SunshineDestination(room, owner, targets)))
+        {
+            await Cmd.Wait(totalDuration * impactFrame / frameCount);
+            if (IsCurrentRoom(room))
+                NGame.Instance?.ScreenShake(ShakeStrength.Strong, ShakeDuration.Normal);
+            return;
+        }
+
+        // Sprite-sheet fallback only: these frames contain no energy ball.
         float chargeStartDelay = totalDuration * chargeStartFrame / frameCount;
         float firstGrowthDuration = totalDuration * (lightningStartFrame - chargeStartFrame) / frameCount;
         float secondGrowthDuration = totalDuration * (launchFrame - lightningStartFrame) / frameCount;
@@ -256,14 +292,12 @@ internal static partial class ShinGetterCombatVfx
         Vector2 firstGrowthPosition = chargeStart.Lerp(
             fullyCharged,
             (lightningStartFrame - chargeStartFrame) / (float)(launchFrame - chargeStartFrame));
-        Vector2 destination = targetPositions.Aggregate(Vector2.Zero, (sum, pos) => sum + pos)
-            / targetPositions.Count;
-
         await Cmd.Wait(chargeStartDelay);
+        if (!IsCurrentRoom(room)) return;
 
         Node2D ball = CreateSolarEnergyBall();
         ball.GlobalPosition = chargeStart;
-        NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(ball);
+        room.CombatVfxContainer.AddChildSafely(ball);
 
         Tween firstGrowthTween = ball.CreateTween().SetParallel();
         firstGrowthTween.TweenProperty(ball, "scale", Vector2.One * 1.31f, firstGrowthDuration)
@@ -276,6 +310,8 @@ internal static partial class ShinGetterCombatVfx
             .SetEase(Tween.EaseType.InOut)
             .SetTrans(Tween.TransitionType.Sine);
         await Cmd.Wait(firstGrowthDuration);
+        if (!GodotObject.IsInstanceValid(ball) || !ball.IsInsideTree() || ball.IsQueuedForDeletion()) return;
+        if (!IsCurrentRoom(room)) { ball.QueueFreeSafely(); return; }
 
         for (int index = 0; index < 16; index++)
             ball.AddChild(CreateSolarLightning(index, 16, 180f));
@@ -292,6 +328,12 @@ internal static partial class ShinGetterCombatVfx
             .SetTrans(Tween.TransitionType.Sine);
         await Cmd.Wait(secondGrowthDuration);
 
+        if (!GodotObject.IsInstanceValid(ball) || !ball.IsInsideTree() || ball.IsQueuedForDeletion()) return;
+        if (SunshineDestination(room, owner, targets) is not { } destination)
+        {
+            ball.QueueFreeSafely();
+            return;
+        }
         Tween flightTween = ball.CreateTween().SetParallel();
         flightTween.TweenProperty(ball, "global_position", destination, flightDurationSeconds)
             .SetEase(Tween.EaseType.In)
@@ -300,8 +342,8 @@ internal static partial class ShinGetterCombatVfx
         flightTween.Chain().TweenCallback(Callable.From(ball.QueueFreeSafely));
         await Cmd.Wait(flightDurationSeconds);
 
-        foreach (Vector2 position in targetPositions)
-            AddFlash(position, SolarOrange, 210f, 0.32f);
+        if (!IsCurrentRoom(room)) return;
+        AddFlash(destination, SolarOrange, 210f, 0.32f);
         NGame.Instance?.ScreenShake(ShakeStrength.Strong, ShakeDuration.Normal);
     }
 
@@ -379,7 +421,6 @@ internal static partial class ShinGetterCombatVfx
 
         Vector2 center = targetPositions.Aggregate(Vector2.Zero, (sum, pos) => sum + pos) / targetPositions.Count;
         NCombatRoom.Instance?.RadialBlur(VfxPosition.Right);
-        NGame.Instance?.DoHitStop(ShakeStrength.Strong, ShakeDuration.Normal);
         NGame.Instance?.ScreenShake(ShakeStrength.TooMuch, ShakeDuration.Normal);
         NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(NBigSlashVfx.Create(center, facingRight: true, GetterRay));
         NCombatRoom.Instance?.CombatVfxContainer.AddChildSafely(NBigSlashImpactVfx.Create(center, 0f, GetterRay));

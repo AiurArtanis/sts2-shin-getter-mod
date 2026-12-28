@@ -137,6 +137,7 @@ internal sealed partial class NShinGetterSpine : Node2D
     private void RestorePixels()
     {
         if (_showing && IsInstanceValid(_host)) _host.SelfModulate = _tint;
+        _sunshineAim = null;
         _showing = false;
         if (IsInstanceValid(_rig)) _rig.Visible = false;
     }
@@ -165,6 +166,7 @@ internal sealed partial class NShinGetterSpine : Node2D
         };
         if (_clip != wanted)
         {
+            if (wanted != "stoner_sunshine") _sunshineAim = null;
             if (wanted != "getter_beam") _beam = _center = null;
             var animation = _data!.Call("find_animation", wanted).AsGodotObject();
             if (animation == null) { RestorePixels(); return; }
@@ -252,6 +254,7 @@ internal sealed partial class NShinGetterSpine : Node2D
     internal static void Begin(AnimatedSprite2D sprite)
     {
         if (Attach(sprite) is not { } driver) return;
+        driver._sunshineAim = null;
         driver._manualTime = -1f;
         driver._cuePlayed = false;
         driver._thunderReleased = false;
@@ -297,6 +300,60 @@ internal sealed partial class NShinGetterSpine : Node2D
             driver.SyncPose();
         }
         catch (Exception ex) { driver.Fail(ex); }
+    }
+
+    // One orbit owns the ball, glow, arcs and impact burst. Change only this
+    // sprite's pose after Spine applies its keys, before it resolves child bones.
+    private GodotObject? _sunshineOrbit;
+    private Func<Vector2?>? _sunshineAim;
+    private Vector2 _sunshineStart;
+    private Vector2? _sunshineDestination;
+
+    internal static bool TryAimSunshine(NCreature owner, Func<Vector2?> aim)
+    {
+        if (Active(owner, "stoner_sunshine") is not { } driver
+            || driver._data!.Call("find_animation", "stoner_sunshine").AsGodotObject() == null)
+            return false;
+        if (driver._sunshineOrbit == null)
+        {
+            const string signal = "before_world_transforms_change";
+            var rig = driver._rig!;
+            var orbit = rig.Call("get_skeleton").AsGodotObject()?.Call("find_bone", "art070_orbit").AsGodotObject();
+            if (orbit == null || !rig.HasSignal(signal)
+                || rig.Connect(signal, Callable.From<GodotObject>(driver.AimSunshineOrbit)) != Error.Ok)
+            {
+                GD.PushWarning("Stoner Sunshine orbit unavailable, retaining the authored Spine flight.");
+                return true; // A visible Spine ball must never trigger the legacy second ball.
+            }
+            driver._sunshineOrbit = orbit;
+        }
+        driver._sunshineDestination = null;
+        driver._sunshineAim = aim;
+        return true;
+    }
+
+    private void AimSunshineOrbit(GodotObject sprite)
+    {
+        if (_clip != "stoner_sunshine" || _sunshineAim == null || _sunshineOrbit == null) return;
+        float seconds = _entry!.Call("get_track_time").AsSingle();
+        if (seconds < 3.4048f) return;
+        // Lock the target at release. Preserve the authored acceleration up to
+        // the shock key and pin the afterglow there, even if the caster moves.
+        (Vector2 start, float endX) = _actorName == "ShinDragon"
+            ? (new Vector2(1203.9f, 317.28f), 3928.154f)
+            : (new Vector2(1075.18f, 192.81f), 3345.9f);
+        if (_sunshineDestination == null)
+        {
+            _sunshineStart = _rig!.ToGlobal(new Vector2(start.X, -start.Y));
+            _sunshineDestination = _sunshineAim();
+            if (_sunshineDestination == null) { _sunshineAim = null; return; }
+        }
+        float x = _sunshineOrbit.Call("get_x").AsSingle();
+        float progress = seconds >= _length * 71f / 90f ? 1f : Mathf.Clamp((x - start.X) / (endX - start.X), 0f, 1f);
+        // Rig transforms already include body facing, host flips and scale.
+        Vector2 local = _rig!.ToLocal(_sunshineStart.Lerp(_sunshineDestination.Value, progress));
+        _sunshineOrbit.Call("set_x", local.X);
+        _sunshineOrbit.Call("set_y", -local.Y);
     }
 
     internal static void TrackBeam(NCreature? owner, Node2D beam, Vector2 aim, bool center = false)

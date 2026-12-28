@@ -26,7 +26,7 @@ public sealed class SGC_GetterMissile : ShinGetterCardBase
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         int vigorToConsume = CaptureVigorForManualAttack(ValueProp.Move);
-        await ShinGetterCombatVfx.PlayBurningGrowl(Owner.Creature);
+        await ShinGetterCombatVfx.PlayMissileIgnition(Owner.Creature);
         for (int i = 0; i < 4; i++)
         {
             if (CombatManager.Instance.IsOverOrEnding || !HasHittableEnemyTargets())
