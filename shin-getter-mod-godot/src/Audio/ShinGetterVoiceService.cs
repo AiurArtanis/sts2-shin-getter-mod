@@ -670,7 +670,7 @@ internal static class ShinGetterVoiceService
         {
             if (dealer?.Side == CombatSide.Enemy && props.HasFlag(ValueProp.Move)
                 && !props.HasFlag(ValueProp.SkipHurtAnim) && target.IsAlive)
-                NShinGetterStaticVisuals.ReactToDamage(target);
+                NShinGetterStaticVisuals.ReactToDamage(target, result);
 
             if (!state.HasHandledFirstDamage)
             {

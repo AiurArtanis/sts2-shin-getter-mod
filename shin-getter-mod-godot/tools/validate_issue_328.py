@@ -24,14 +24,21 @@ state = read("Nodes/Combat/NShinGetterSpriteAnimationStateMachine.cs")
 assert "IsKeepingAttack(sprite)" in state and "PendingHit" in state
 assert 'TryPlay(sprite, "Hit",' in state and "sprite.IsVisibleInTree()" in state
 visuals = read("Nodes/Combat/NShinGetterStaticVisuals.cs")
-assert "ReactToDamage(target)" in voice and "ReactToDamage(form.Sprite" in visuals
+assert "ReactToDamage(target, result)" in voice and "ReactToDamage(form.Sprite" in visuals
 reaction = state.split("void ReactToDamage(", 1)[1].split("internal static bool IsKeepingAttack", 1)[0]
-assert "state.NativeHitStarted" in reaction and "state.NativeHitStarted = false" in reaction
-assert 'TryPlay(sprite, "Hit", ensureLoaded, fromDamageResult: true)' in reaction
+assert 'TryPlay(sprite, "Hit", ensureLoaded)' in reaction
 assert 'if (cardName != null || trigger == "Hit") sprite.SetFrameAndProgress(0, 0f);' in state
-assert 'state.NativeHitStarted = trigger == "Hit" && !fromDamageResult' in state
+# A late receipt may arrive after idle, or even after a later hit. Track the
+# exact object recorded before TriggerAnim, not sprite state or an owner flag.
+assert "NativeHitStarted" not in state and "ConditionalWeakTable<DamageResult," in visuals
+assert "History.Entries.LastOrDefault() as DamageReceivedEntry" in visuals
+assert "entry.Receiver == creatureNode.Entity" in visuals
+assert "NativeHits.GetOrCreateValue(entry.Result)" in visuals
+receipt = visuals.split("void ReactToDamage(", 1)[1].split("public static bool", 1)[0]
+assert receipt.index("NativeHits.Remove(result)") < receipt.index("ReactToDamage(form.Sprite")
+assert "IsPlaying()" not in receipt
 assert state.index("var pending =") < state.index("ensureIdle?.Invoke(sprite)")
-assert 'TryPlay(sprite, "Hit", pending, fromDamageResult: true)' in state
+assert 'TryPlay(sprite, "Hit", pending)' in state
 assert '"Hit" => NShinGetterSpriteSequence.BlockAnimationName' in state
 assert "NShinGetterSpine.Begin(sprite)" in state
 for actor in ("getter_one", "getter_two", "getter_three", "shin_getter_dragon"):

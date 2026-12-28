@@ -2,10 +2,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
@@ -102,8 +104,14 @@ public static partial class NShinGetterStaticVisuals
         return TryPlayVisibleActionAnimation(getterOneAnimation, trigger, NShinGetterSpriteSequence.EnsureLoaded);
     }
 
-    internal static void ReactToDamage(Creature creature)
+    // CreatureCmd records this exact result before Hit, but may await hooks
+    // for other targets before our receipt. The visual may already be idle.
+    private static readonly ConditionalWeakTable<DamageResult, object> NativeHits = new();
+
+    internal static void ReactToDamage(Creature creature, DamageResult result)
     {
+        if (NativeHits.Remove(result))
+            return;
         if (NCombatRoom.Instance?.GetCreatureNode(creature) is { } node
             && TryGetVisibleFormAnimation(node, out var form))
             NShinGetterSpriteAnimationStateMachine.ReactToDamage(form.Sprite, form.EnsureLoaded);
@@ -717,10 +725,21 @@ public static partial class NShinGetterStaticVisuals
 
     private static bool TryPlayVisibleFormActionAnimation(NCreature creatureNode, string trigger)
     {
+        var entry = trigger == "Hit"
+            ? CombatManager.Instance.History.Entries.LastOrDefault() as DamageReceivedEntry
+            : null;
         foreach (var formAnimation in GetFormAnimations(creatureNode))
         {
-            if (TryPlayVisibleActionAnimation(formAnimation.Sprite, trigger, formAnimation.EnsureLoaded))
-                return true;
+            var sprite = formAnimation.Sprite;
+            if (!TryPlayVisibleActionAnimation(sprite, trigger, formAnimation.EnsureLoaded))
+                continue;
+
+            // Protected actions also return true without starting the hit clock.
+            if (entry != null && entry.Receiver == creatureNode.Entity
+                && entry.Result.Receiver == creatureNode.Entity && entry.Result.UnblockedDamage > 0
+                && sprite.Animation == NShinGetterSpriteSequence.BlockAnimationName && sprite.IsPlaying())
+                NativeHits.GetOrCreateValue(entry.Result);
+            return true;
         }
 
         return false;
