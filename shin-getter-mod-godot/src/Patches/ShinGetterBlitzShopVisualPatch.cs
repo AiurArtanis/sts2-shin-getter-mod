@@ -2,7 +2,9 @@
 using System;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Entities.Merchant;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using ShinGetterMod.Nodes.Screens.Shops;
@@ -14,6 +16,30 @@ internal static class ShinGetterBlitzShopVisualPatch
 {
     private static bool HasExtraSlot(MerchantInventory inventory) =>
         inventory.BlitzEntries.Count == 7 && inventory.BlitzEntries[6] is ShinGetterBlitzEntry;
+
+    private static bool GiftOnly(MerchantInventory? inventory) =>
+        inventory is { BlitzChoicesRemaining: 0 } && HasExtraSlot(inventory) && inventory.BlitzEntries[6].IsStocked;
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(NMerchantInventory), "UpdateBlitzSelectionText")]
+    private static void ShowPendingGift(NMerchantInventory __instance)
+    {
+        if (GiftOnly(__instance.Inventory))
+            __instance.GetNodeOrNull<MegaRichTextLabel>("%BlitzSelectionText")?.SetTextAutoSize(
+                new LocString("merchant_room", "SHIN_GETTER_BLITZ.gift_only").GetFormattedText());
+    }
+
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(NMerchantDialogue), nameof(NMerchantDialogue.ShowForBlitzFinished))]
+    private static bool DelayFarewell(NMerchantDialogue __instance)
+    {
+        var screen = NMerchantRoom.Instance?.Inventory;
+        return !GiftOnly(screen?.Inventory) || screen!.GetNodeOrNull<NMerchantDialogue>("%Dialogue") != __instance;
+    }
+
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(NBlitzMerchantButton), nameof(NBlitzMerchantButton.CompleteShop))]
+    private static bool DelayCompletion(MerchantInventory? ____inventory) => !GiftOnly(____inventory);
 
     [HarmonyPrefix]
     [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Initialize))]

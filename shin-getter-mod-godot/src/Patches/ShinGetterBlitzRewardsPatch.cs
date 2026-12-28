@@ -35,9 +35,34 @@ internal static class ShinGetterBlitzRewardsPatch
         if (!IsEligible(player) || __result.Count != 6)
             return;
 
-        var options = ShinGetterBlitzEntry.Options(player).ToList();
+        var options = ShinGetterBlitzEntry.Options(player, ForRoom(player, "potions")).ToList();
         if (options.Count > 0)
             __result.Add(options[ForRoom(player, "merchant").NextInt(options.Count)]);
+    }
+
+    // Native UpdateEntries spends a choice for every Blitz purchase before refreshing the UI.
+    // Keep the synchronized purchase, history and completion subscribers, but skip that debit.
+    [HarmonyPatch(typeof(MerchantInventory), "UpdateEntries")]
+    [HarmonyPrefix]
+    private static bool RefreshGift(MerchantInventory __instance, MerchantEntry boughtEntry)
+    {
+        if (boughtEntry is not ShinGetterBlitzEntry)
+        {
+            // The last normal purchase would disable every remaining slot, including the gift.
+            // TwoMoreChoices has already credited its bonus before this callback.
+            if (boughtEntry is not BlitzMerchantEntry || __instance.BlitzChoicesRemaining != 1
+                || !__instance.BlitzEntries.Any(e => e is ShinGetterBlitzEntry && e.IsStocked))
+                return true;
+
+            __instance.BlitzChoicesRemaining--;
+            foreach (var slot in __instance.BlitzEntries)
+                if (slot is not ShinGetterBlitzEntry && slot.IsStocked)
+                    slot.SetDisabled();
+        }
+
+        foreach (var entry in __instance.AllEntries)
+            entry.OnMerchantInventoryUpdated();
+        return false;
     }
 
     [HarmonyPatch(typeof(MerchantInventory), nameof(MerchantInventory.CreateForBlitzMerchant))]

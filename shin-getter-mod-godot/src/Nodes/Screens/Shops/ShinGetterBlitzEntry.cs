@@ -7,14 +7,18 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
+using MegaCrit.Sts2.Core.Random;
+using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Runs.History;
 using ShinGetterMod.Models.Cards;
 using ShinGetterMod.Models.Enchantments;
 using ShinGetterMod.Models.Events;
+using ShinGetterMod.Models.Potions;
 using ShinGetterMod.Models.Relics;
 
 namespace ShinGetterMod.Nodes.Screens.Shops;
@@ -41,25 +45,49 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
         _modelId = modelId;
     }
 
-    protected override Task<bool> OnTrySelect() => _claim();
+    private bool _claiming;
+
+    protected override async Task<bool> OnTrySelect()
+    {
+        if (_claiming || !IsStocked)
+            return false;
+        _claiming = true;
+        try
+        {
+            return await _claim();
+        }
+        finally
+        {
+            _claiming = false;
+        }
+    }
 
     public override BlitzMerchantHistoryEntry GenerateHistoryEntry(bool wasPicked) =>
         new(MerchantEntryType, wasPicked) { modelId = _modelId };
 
-    internal static IEnumerable<ShinGetterBlitzEntry> Options(Player player)
+    internal static IEnumerable<ShinGetterBlitzEntry> Options(Player player, Rng potionRng)
     {
         switch (player.RunState.CurrentActIndex)
         {
             case 0:
-                // Only direct event-invasion awards, not relic grants or transformed status cards.
+                // Direct invasion rewards only. Ordinary cards and generic random pools are not special awards.
                 yield return Card<SGC_RescheduleTicket>(player);
                 yield return Card<SGC_PressureBreath>(player);
                 yield return Card<SGC_WispCoordinate>(player);
                 yield return Card<SGC_PetalBreakthrough>(player);
-                yield return Card<SGC_TripleCyclone>(player);
-                yield return Card<SGC_DrillMissile>(player);
-                yield return Card<SGC_TabletOfTruth>(player);
-                yield return Card<SGC_Annotations>(player);
+                if (!player.Deck.Cards.Any(card => card is SGC_TripleCyclone))
+                    yield return Card<SGC_TripleCyclone>(player);
+                if (!player.Deck.Cards.Any(card => card is SGC_DrillMissile))
+                    yield return Card<SGC_DrillMissile>(player);
+                if (!player.Deck.Cards.Any(card => card is SGC_TabletOfTruth))
+                    yield return Card<SGC_TabletOfTruth>(player);
+                if (!player.Deck.Cards.Any(card => card is SGC_Annotations))
+                    yield return Card<SGC_Annotations>(player);
+                foreach (var relic in InvasionRelics(player))
+                    if (relic != null)
+                        yield return relic;
+                if (Potions(player, potionRng) is { } potions)
+                    yield return potions;
                 break;
             case 1:
                 yield return Card<SGC_SaintDragonRoar>(player);
@@ -87,6 +115,89 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
 
     private static LocString Mandala(string key) =>
         new("events", $"S_G_E_GETTER_MANDALA.pages.INITIAL.options.{key}.description");
+
+    private static IEnumerable<ShinGetterBlitzEntry?> InvasionRelics(Player player)
+    {
+        yield return Relic<SGR_TripleWoodCarving>(player);
+        yield return Relic<SGR_GoodCitizenCard>(player);
+        yield return Relic<SGR_BeaconPrism>(player);
+        yield return Relic<SGR_MycelialSilencer>(player);
+        yield return Relic<SGR_SymbioticFilter>(player);
+        yield return Relic<SGR_ActivatedSapphire>(player);
+        yield return Relic<SGR_Ember>(player);
+    }
+
+    private static ShinGetterBlitzEntry? Relic<T>(Player player) where T : RelicModel
+    {
+        if (player.GetRelic<T>() != null)
+            return null;
+        LocString Describe()
+        {
+            var description = new LocString("merchant_room", "SHIN_GETTER_BLITZ.relic");
+            description.Add("Relic", ModelDb.Relic<T>().Title);
+            return description;
+        }
+
+        async Task<bool> Obtain()
+        {
+            if (player.GetRelic<T>() != null)
+                return false;
+            await RelicCmd.Obtain<T>(player);
+            return true;
+        }
+
+        return new(player, BlitzMerchantEntryType.Relic, Describe, Obtain,
+            () => HoverTipFactory.FromRelic<T>(), ModelDb.Relic<T>().Id);
+    }
+
+    private static ShinGetterBlitzEntry? Potions(Player player, Rng rng)
+    {
+        PotionModel[] pool =
+        {
+            ModelDb.Potion<SGR_GetterColdBrew>(), ModelDb.Potion<SGR_LuminescentPulse>(),
+            ModelDb.Potion<SGR_PhaseCoolant>(), ModelDb.Potion<SGR_AdaptiveInk>(),
+            ModelDb.Potion<SGR_MobilityCatalyst>()
+        };
+        var eligible = pool.Where(p => Hook.ShouldProcurePotion(player.RunState,
+            player.Creature.CombatState, p.ToMutable(), player)).ToArray();
+        if (eligible.Length == 0 || player.PotionSlots.Count == 0)
+            return null;
+
+        // Draw twice with replacement. Track each bottle separately even when the IDs match.
+        var pending = new List<PotionModel>
+        {
+            eligible[rng.NextInt(eligible.Length)].ToMutable(),
+            eligible[rng.NextInt(eligible.Length)].ToMutable()
+        };
+        async Task<bool> Offer()
+        {
+            var rewards = pending.Select(p => (Reward)new GiftPotion(p, player, pending)).ToList();
+            await RewardsCmd.OfferCustom(player, rewards);
+            return pending.Count == 0;
+        }
+
+        return new(player, BlitzMerchantEntryType.Potions,
+            () => new LocString("merchant_room", pending.Count == 2
+                ? "SHIN_GETTER_BLITZ.potions" : "SHIN_GETTER_BLITZ.remaining_potion"),
+            Offer, () => pending.Select(p => HoverTipFactory.FromPotion(p)));
+    }
+
+    private sealed class GiftPotion(PotionModel bottle, Player owner, List<PotionModel> pending)
+        : PotionReward(bottle, owner)
+    {
+        protected override async Task<bool> OnSelect()
+        {
+            // Native PotionReward also returns true on NotAllowed. Only an actual grant counts.
+            if (Potion is not { } current || !pending.Any(p => ReferenceEquals(p, current))
+                || !await base.OnSelect() || !Player.PotionSlots.Any(p => ReferenceEquals(p, current)))
+                return false;
+            pending.RemoveAll(p => ReferenceEquals(p, current));
+            return true;
+        }
+
+        // Closing the reward screen leaves unclaimed bottles in this merchant entry.
+        public override void OnSkipped() { }
+    }
 
     private static ShinGetterBlitzEntry Card<T>(Player player) where T : CardModel
     {

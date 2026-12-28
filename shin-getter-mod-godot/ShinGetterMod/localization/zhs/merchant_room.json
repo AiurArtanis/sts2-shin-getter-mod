@@ -1,5 +1,9 @@
 {
-  "SHIN_GETTER_BLITZ.title": "盖塔的馈赠",
+  "SHIN_GETTER_BLITZ.title": "盖塔的馈赠（不消耗选择次数）",
+  "SHIN_GETTER_BLITZ.relic": "获得遗物[gold]{Relic}[/gold]。",
+  "SHIN_GETTER_BLITZ.potions": "获得2瓶随机真盖塔专属药水。槽位不足时，可在离开本店前继续领取。",
+  "SHIN_GETTER_BLITZ.remaining_potion": "还有1瓶真盖塔专属药水，请在离开本店前领取。",
+  "SHIN_GETTER_BLITZ.gift_only": "剩余选择：0。仍可领取盖塔的馈赠。",
   "SHIN_GETTER_BLITZ.add_card": "将1张[gold]{Card}[/gold]加入牌组。",
   "SHIN_GETTER_BLITZ.open_available": "又是这张证……就让你多选一件！",
   "SHIN_GETTER_BLITZ.open_used": "这张证在这里已经用过了！",

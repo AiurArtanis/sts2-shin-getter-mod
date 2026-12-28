@@ -1,5 +1,9 @@
 {
-  "SHIN_GETTER_BLITZ.title": "ゲッターの贈り物",
+  "SHIN_GETTER_BLITZ.title": "ゲッターの贈り物（選択回数を消費しない）",
+  "SHIN_GETTER_BLITZ.relic": "レリック[gold]{Relic}[/gold]を獲得する。",
+  "SHIN_GETTER_BLITZ.potions": "ランダムな真ゲッター専用ポーションを2本獲得する。空きが足りない場合は退店前に残りを受け取れる。",
+  "SHIN_GETTER_BLITZ.remaining_potion": "退店前に残り1本の真ゲッター専用ポーションを受け取れる。",
+  "SHIN_GETTER_BLITZ.gift_only": "残り選択回数：0。ゲッターの贈り物は受け取れる。",
   "SHIN_GETTER_BLITZ.add_card": "[gold]{Card}[/gold]を1枚デッキに加える。",
   "SHIN_GETTER_BLITZ.open_available": "またその証か……もう一つだけ選んでいいぞ！",
   "SHIN_GETTER_BLITZ.open_used": "その証はもう使っただろう！",
