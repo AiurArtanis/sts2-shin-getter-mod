@@ -30,12 +30,11 @@ using ShinGetterMod.Nodes.Vfx;
 
 namespace ShinGetterMod.Audio;
 
-// Each native async invocation captures its own set. The caller's context is
+// Each attack captures its own command. The caller's context is
 // restored as soon as the Task is returned, including nested counterattacks.
 internal static class CombatVoiceBatches
 {
     internal static readonly AsyncLocal<AttackCommand?> Incoming = new();
-    internal static readonly AsyncLocal<HashSet<Player>?> Kills = new();
 }
 
 internal enum ShinGetterVoiceCue
@@ -635,13 +634,8 @@ internal static class ShinGetterVoiceService
             return;
         }
 
-        var batch = CombatVoiceBatches.Kills.Value;
-        if (batch?.Contains(player) == true)
-            return;
-
         ShinGetterVoiceCue[] pool = GetKillVoicePool(player);
-        if (TryQueueRandomOneTimeAfterCurrentVoice(player, pool))
-            batch?.Add(player);
+        TryQueueRandomOneTimeAfterCurrentVoice(player, pool);
     }
 
     internal static void OnAfterCurrentHpChanged(

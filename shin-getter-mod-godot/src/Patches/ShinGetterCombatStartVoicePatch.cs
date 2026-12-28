@@ -1,18 +1,13 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
-using MegaCrit.Sts2.Core.ValueProps;
 using ShinGetterMod.Audio;
 using ShinGetterMod.Models.Characters;
 
@@ -71,24 +66,6 @@ internal static class ShinGetterCombatEventVoiceExitPatch
         foreach (Player player in __instance.CombatState.Players)
             ShinGetterVoiceService.StopCombatEventVoices(player);
     }
-}
-
-// Target the one overload that iterates the results, never the preview or MoveNext.
-[HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Damage), new[]
-{
-    typeof(PlayerChoiceContext), typeof(IEnumerable<Creature>), typeof(decimal),
-    typeof(ValueProp), typeof(Creature), typeof(CardModel), typeof(CardPlay)
-})]
-internal static class ShinGetterKillVoiceBatchPatch
-{
-    private static void Prefix(out HashSet<Player>? __state)
-    {
-        __state = CombatVoiceBatches.Kills.Value;
-        CombatVoiceBatches.Kills.Value = new(ReferenceEqualityComparer.Instance);
-    }
-
-    private static void Finalizer(HashSet<Player>? __state) =>
-        CombatVoiceBatches.Kills.Value = __state;
 }
 
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Add), new[] { typeof(Creature) })]
