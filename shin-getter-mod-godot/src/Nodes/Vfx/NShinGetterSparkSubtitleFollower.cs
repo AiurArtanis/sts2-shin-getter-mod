@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using ShinGetterMod.Nodes.Combat;
+using ShinGetterMod.Models.Powers;
 
 namespace ShinGetterMod.Nodes.Vfx;
 
@@ -36,7 +37,35 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
     private ProcessModeEnum _textProcessMode;
     private bool _pauseLayoutReady;
 
-    internal static void Attach(NSpeechBubbleVfx subtitle, Creature owner, bool enlarge)
+    private ShinGetterDragonSparkLayout? _dragon;
+    private NShinGetterSparkSubtitleFollower? _fading;
+    private Rect2 _drawn;
+
+    // Only the card's two successful voice calls opt in. Playing 018/019 via
+    // the console or using the same cues in another form keeps the old layout.
+    internal static void BindDragonCast(NSpeechBubbleVfx? subtitle, Creature owner, bool release,
+        NSpeechBubbleVfx? fading = null)
+    {
+        if (subtitle == null || !owner.HasPower<SGP_ShinForm>()) return;
+        var room = NCombatRoom.Instance;
+        var speaker = room?.GetCreatureNode(owner);
+        if (room == null || speaker?.Entity != owner) return;
+
+        // Instant mode and the missing-action fallback don't start the manual clock.
+        if (!release && !subtitle.HasNode(FollowerName))
+            Attach(subtitle, owner, enlarge: false, dragonIntro: true);
+        var follower = subtitle.GetNodeOrNull<NShinGetterSparkSubtitleFollower>(FollowerName);
+        if (follower == null || follower._sprite.Name != "ShinDragon" || follower._owner != owner) return;
+        follower._dragon = new ShinGetterDragonSparkLayout(
+            room, follower._sprite, release, subtitle, follower.GetBubbleViewportRect);
+        if (follower.IsNodeReady()) follower.CaptureEntryTween();
+        if (GodotObject.IsInstanceValid(fading)
+            && fading!.GetNodeOrNull<NShinGetterSparkSubtitleFollower>(FollowerName) is { _dragon: not null } old
+            && old._sprite == follower._sprite && old._owner == owner)
+            follower._fading = old;
+    }
+
+    internal static void Attach(NSpeechBubbleVfx subtitle, Creature owner, bool enlarge, bool dragonIntro = false)
     {
         if (subtitle.HasNode(FollowerName)) return;
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(owner);
@@ -45,7 +74,8 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
         {
             var sprite = creatureNode.Visuals.GetNodeOrNull<AnimatedSprite2D>("Visuals/" + form);
             if (sprite == null || !NShinGetterShiningSparkSequence.IsActuallyVisible(sprite)) continue;
-            if (!enlarge && sprite.Animation != NShinGetterSpriteSequence.ShiningSparkAnimationName) return;
+            if (dragonIntro && form != "ShinDragon") return;
+            if (!enlarge && !dragonIntro && sprite.Animation != NShinGetterSpriteSequence.ShiningSparkAnimationName) return;
             Vector2 baseScale = subtitle.Scale;
             subtitle.Scale = baseScale * (enlarge ? 1.3f * 1.5f : 1f);
             // Do not show a frame at the old, stationary TalkPosition before layout is ready.
@@ -89,7 +119,8 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
     {
         if (!GodotObject.IsInstanceValid(_sprite) || !_sprite.IsInsideTree()
             || !NShinGetterShiningSparkSequence.IsActuallyVisible(_sprite)
-            || _owner.IsDead || CombatManager.Instance.IsOverOrEnding)
+            || _owner.IsDead || CombatManager.Instance.IsOverOrEnding
+            || (_dragon != null && !_dragon.Owns(_owner)))
         {
             RestoreNativePause();
             _subtitle.Hide();
@@ -124,12 +155,21 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
         }
         Rect2 body = NShinGetterShiningSparkSequence.TransformRect(
             NShinGetterShiningSparkSequence.GetFrameLocalRect(_sprite), _sprite.GetGlobalTransformWithCanvas());
-        Rect2 bubble = GetBubbleViewportRect();
+        Rect2 bubble = _dragon == null ? GetBubbleViewportRect() : default;
         Rect2 viewport = _subtitle.GetViewport().GetVisibleRect().Grow(-16f);
-        if (_compactRoot != null || _nativeText == null || !ShinGetterSubtitleLayout.IsUsable(bubble)
+        if (_dragon != null)
+        {
+            _drawn = default;
+            var occupied = GodotObject.IsInstanceValid(_fading) && !_fading!.IsQueuedForDeletion()
+                ? _fading._drawn : default;
+            body = _dragon.Update(body, occupied);
+        }
+        if (_dragon != null || _compactRoot != null || _nativeText == null || !ShinGetterSubtitleLayout.IsUsable(bubble)
             || !ShinGetterSubtitleLayout.TryPlace(bubble.Size, body, viewport, BodyGap, out Rect2 placed))
         {
-            if (TryCompactLayout(body, viewport)) _subtitle.Show();
+            bool native = _dragon != null && _compactRoot == null && _nativeText != null
+                && _dragon.PlaceNative(_nativeText, parentCanvas, body, viewport, BodyGap, out _drawn);
+            if (native || TryCompactLayout(body, viewport)) _subtitle.Show();
             else HideUnplaceableSubtitle();
             _pauseLayoutReady = paused;
             return;
@@ -144,6 +184,18 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
     private void CaptureEntryTween()
     {
         _entryTween ??= NativeTweenField?.GetValue(_subtitle) as Tween;
+        if (_dragon != null) _entryTween ??= DragonEntry();
+    }
+
+    // 115 wraps the entry in OwnerFreeingTween -> OwnedTween. Do not
+    // pause or resume a later fade just because it reuses the wrapper.
+    private Tween? DragonEntry()
+    {
+        if (_dragon == null) return null;
+        object? wrapper = NativeTweenField?.GetValue(_subtitle);
+        if (wrapper?.GetType().Name != "OwnerFreeingTween") return null;
+        object? owned = AccessTools.Field(wrapper.GetType(), "_tween")?.GetValue(wrapper);
+        return owned == null ? null : AccessTools.Field(owned.GetType(), "_tween")?.GetValue(owned) as Tween;
     }
 
     private void SuspendNativeSpeech()
@@ -162,7 +214,8 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
         }
         // Only pause the captured entry tween. AnimOut replaces it; that fade must keep its lifetime.
         if (GodotObject.IsInstanceValid(_entryTween) && _entryTween!.IsValid()
-            && ReferenceEquals(NativeTweenField?.GetValue(_subtitle), _entryTween) && _entryTween.IsRunning())
+            && (ReferenceEquals(NativeTweenField?.GetValue(_subtitle), _entryTween)
+                || ReferenceEquals(DragonEntry(), _entryTween)) && _entryTween.IsRunning())
         {
             _entryTween.Pause();
             _entryTweenPaused = true;
@@ -177,7 +230,8 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
             if (_textProcessingSuspended && GodotObject.IsInstanceValid(_nativeText))
                 _nativeText!.ProcessMode = _textProcessMode;
             if (_entryTweenPaused && GodotObject.IsInstanceValid(_entryTween) && _entryTween!.IsValid()
-                && ReferenceEquals(NativeTweenField?.GetValue(_subtitle), _entryTween)) _entryTween.Play();
+                && (ReferenceEquals(NativeTweenField?.GetValue(_subtitle), _entryTween)
+                    || ReferenceEquals(DragonEntry(), _entryTween))) _entryTween.Play();
         }
         _nativeProcessingSuspended = false;
         _textProcessingSuspended = false;
@@ -244,17 +298,31 @@ internal partial class NShinGetterSparkSubtitleFollower : Node
         foreach (Rect2 band in ShinGetterSubtitleLayout.FreeBands(body, viewport, BodyGap))
         {
             if (!ShinGetterSubtitleLayout.IsUsable(band)) continue;
-            float width = band.Size.X / scale.X - 2f * TextPadding;
+            // Leave the same rounding inset used by the edge placement.
+            // On the narrower dragon caption reduce padding, never the glyph size.
+            float padding = _dragon == null ? TextPadding : 5f;
+            float width = (band.Size.X - (_dragon == null ? 0f : ShinGetterDragonSparkLayout.Inset))
+                / scale.X - 2f * padding;
             if (!TryWrapText(plainText, font, fontSize, width, out string wrapped)) continue;
             _compactText!.Text = wrapped;
             Vector2 textSize = _compactText.GetMinimumSize();
-            Vector2 localSize = textSize + Vector2.One * (2f * TextPadding);
-            if (!ShinGetterSubtitleLayout.TryPlace(localSize * scale, body, viewport, BodyGap, out Rect2 placed)) continue;
+            Vector2 localSize = textSize + Vector2.One * (2f * padding);
+            Rect2 placed;
+            if (_dragon != null)
+            {
+                if (!_dragon.TryPlace(localSize * scale, body, viewport, BodyGap, out placed)) continue;
+            }
+            else if (!ShinGetterSubtitleLayout.TryPlace(localSize * scale, body, viewport, BodyGap, out placed)) continue;
             _compactBackground!.Size = localSize;
-            _compactText.Position = Vector2.One * TextPadding;
+            _compactText.Position = Vector2.One * padding;
             _compactText.Size = textSize;
             var desired = new Transform2D(new Vector2(scale.X, 0f), new Vector2(0f, scale.Y), placed.Position);
             _compactRoot.Transform = canvas.AffineInverse() * desired;
+            if (_dragon != null)
+            {
+                _drawn = placed;
+                _dragon.PointCompact(_compactRoot, _compactBackground.Color, placed, scale);
+            }
             return true;
         }
         return false;

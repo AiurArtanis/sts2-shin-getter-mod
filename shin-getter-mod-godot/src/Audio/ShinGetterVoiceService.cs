@@ -552,6 +552,7 @@ internal static class ShinGetterVoiceService
         if (!TryPlayOneTime(player, Lines[ShinGetterVoiceCue.ShiningSpark], out float durationSeconds))
             return;
 
+        NShinGetterSparkSubtitleFollower.BindDragonCast(state.CurrentSubtitle, player.Creature, release: false);
         state.ShouldPlayShiningSparkFollowUp = true;
         await Cmd.Wait(durationSeconds);
     }
@@ -563,8 +564,12 @@ internal static class ShinGetterVoiceService
             return;
 
         state.ShouldPlayShiningSparkFollowUp = false;
+        var fading = state.CurrentSubtitle;
         if (TryPlayLine(player, Lines[ShinGetterVoiceCue.SparkFollowUp], out float durationSeconds, ignoreRequiredForm: true))
+        {
+            NShinGetterSparkSubtitleFollower.BindDragonCast(state.CurrentSubtitle, player.Creature, release: true, fading);
             await Cmd.Wait(durationSeconds);
+        }
     }
 
     internal static void OnEnemySummoned(Creature creature)
