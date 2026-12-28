@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -180,6 +181,12 @@ public sealed class SGR_EmperorsFragment : ShinGetterRelicBase, IInfiniteEvoluti
     public override Task AfterCurrentHpChanged(Creature creature, decimal delta)
     {
         ShinGetterVoiceService.OnAfterCurrentHpChanged(Owner, creature, delta);
+        return Task.CompletedTask;
+    }
+
+    public override Task AfterAttack(PlayerChoiceContext choiceContext, AttackCommand command)
+    {
+        ShinGetterVoiceService.OnAfterAttack(Owner, command);
         return Task.CompletedTask;
     }
 

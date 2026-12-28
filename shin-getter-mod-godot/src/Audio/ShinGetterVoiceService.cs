@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -23,9 +25,19 @@ using ShinGetterMod.Models.Cards;
 using ShinGetterMod.Models.Characters;
 using ShinGetterMod.Models.Powers;
 using ShinGetterMod.Models.Relics;
+using ShinGetterMod.Nodes.Combat;
 using ShinGetterMod.Nodes.Vfx;
 
 namespace ShinGetterMod.Audio;
+
+// Each native async invocation captures its own set. The caller's context is
+// restored as soon as the Task is returned, including nested counterattacks.
+internal static class CombatVoiceBatches
+{
+    internal static readonly AsyncLocal<AttackCommand?> Incoming = new();
+    internal static readonly AsyncLocal<HashSet<ICombatState>?> Summons = new();
+    internal static readonly AsyncLocal<HashSet<Player>?> Kills = new();
+}
 
 internal enum ShinGetterVoiceCue
 {
@@ -564,10 +576,16 @@ internal static class ShinGetterVoiceService
             return;
         }
 
+        var batch = CombatVoiceBatches.Summons.Value;
+        if (batch?.Contains(creature.CombatState) == true)
+            return;
+
+        VoiceLine line = Lines[ShinGetterVoiceCue.EnemySummon];
         Player? player = creature.CombatState.Players.FirstOrDefault(candidate =>
-            candidate.Character is ShinGetter);
-        if (player != null)
-            TryPlayOneTime(player, Lines[ShinGetterVoiceCue.EnemySummon]);
+            candidate.Character is ShinGetter && candidate.Creature.IsAlive
+            && IsRequiredFormActive(candidate, line) && CanClaimVoiceCue(candidate, ShinGetterVoiceCue.EnemySummon));
+        if (player != null && TryPlayOneTime(player, line))
+            batch?.Add(creature.CombatState);
     }
 
     internal static void OnAfterDamageGiven(
@@ -580,13 +598,19 @@ internal static class ShinGetterVoiceService
             || target.Side != CombatSide.Enemy
             || !result.WasTargetKilled
             || target.CombatState == null
+            || !CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding
             || !target.CombatState.Enemies.Any(enemy => enemy.IsAlive))
         {
             return;
         }
 
+        var batch = CombatVoiceBatches.Kills.Value;
+        if (batch?.Contains(player) == true)
+            return;
+
         ShinGetterVoiceCue[] pool = GetKillVoicePool(player);
-        TryQueueRandomOneTimeAfterCurrentVoice(player, pool);
+        if (TryQueueRandomOneTimeAfterCurrentVoice(player, pool))
+            batch?.Add(player);
     }
 
     internal static void OnAfterCurrentHpChanged(
@@ -594,14 +618,15 @@ internal static class ShinGetterVoiceService
         Creature creature,
         decimal delta)
     {
-        if (creature != player.Creature
-            || delta >= 0m
-            || AreLowHpThresholdVoicesSuppressed(player))
+        if (creature != player.Creature || delta >= 0m)
         {
             return;
         }
 
         VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
+        StopNoHpLoss(state);
+        if (AreLowHpThresholdVoicesSuppressed(player))
+            return;
         TryHandleLowHpThresholdVoice(player, creature, delta, state);
     }
 
@@ -612,22 +637,81 @@ internal static class ShinGetterVoiceService
         ValueProp props,
         Creature? dealer)
     {
-        if (target != player.Creature)
+        if (target != player.Creature || result.Receiver != target)
             return;
 
         VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
         if (result.UnblockedDamage > 0)
         {
-            if (state.HasHandledFirstDamage)
-                return;
+            if (dealer?.Side == CombatSide.Enemy && props.HasFlag(ValueProp.Move)
+                && !props.HasFlag(ValueProp.SkipHurtAnim) && target.IsAlive)
+                NShinGetterStaticVisuals.DeferProtectedHit(target);
 
-            state.HasHandledFirstDamage = true;
-            TryPlayOneTime(player, Lines[ShinGetterVoiceCue.FirstDamage]);
+            if (!state.HasHandledFirstDamage)
+            {
+                state.HasHandledFirstDamage = true;
+                TryPlayOneTime(player, Lines[ShinGetterVoiceCue.FirstDamage]);
+            }
+            // Stopping stale audio does not emit Finished. Drain only if no
+            // current damage or threshold response is still playing.
+            if (state.PendingKillVoiceLines.Count != 0)
+                TryStartNextQueuedKillVoice(player, state);
             return;
         }
 
-        if (dealer?.Side == CombatSide.Enemy && props.HasFlag(ValueProp.Move))
-            TryPlayOneTime(player, Lines[GetNoHpLossVoiceCue(player)]);
+        // A zero receipt is not proof that the remaining hits will also be harmless.
+        // Direct damage without an AttackCommand has no AfterAttack callback.
+        if (dealer?.Side == CombatSide.Enemy && props.HasFlag(ValueProp.Move)
+            && CombatVoiceBatches.Incoming.Value?.Attacker != dealer)
+            PlayNoHpLoss(player);
+    }
+
+    internal static void OnAfterAttack(Player player, AttackCommand command)
+    {
+        if (command != CombatVoiceBatches.Incoming.Value || command.Attacker?.Side != CombatSide.Enemy
+            || !player.Creature.IsAlive)
+            return;
+
+        bool receivedAttack = false;
+        foreach (DamageResult result in command.Results.SelectMany(hit => hit))
+        {
+            if (result.Receiver != player.Creature)
+                continue;
+            if (result.UnblockedDamage > 0)
+                return;
+            receivedAttack |= result.Props.HasFlag(ValueProp.Move);
+        }
+        if (receivedAttack)
+            PlayNoHpLoss(player);
+    }
+
+    private static void PlayNoHpLoss(Player player)
+    {
+        if (!TryPlayOneTime(player, Lines[GetNoHpLossVoiceCue(player)]))
+            return;
+
+        VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
+        state.NoLossPlayer = state.ActiveDamageResponsePlayer;
+        state.NoLossSubtitleGeneration = state.SubtitleGeneration;
+    }
+
+    private static void StopNoHpLoss(VoicePlaybackState state)
+    {
+        // A previous attack's subtitle can outlast its audio. Never stop a newer
+        // threshold, death or card line when the next hit actually costs HP.
+        if (state.NoLossSubtitleGeneration == state.SubtitleGeneration)
+            StopCurrentSubtitle(state);
+        if (state.NoLossPlayer is not { } audio || audio != state.ActiveDamageResponsePlayer)
+            return;
+
+        state.NoLossPlayer = null;
+        state.ActiveDamageResponsePlayer = null;
+        state.ActiveVoicePlayers.Remove(audio);
+        if (GodotObject.IsInstanceValid(audio))
+        {
+            audio.Stop();
+            audio.QueueFree();
+        }
     }
 
     private static bool TryHandleLowHpThresholdVoice(
@@ -808,7 +892,7 @@ internal static class ShinGetterVoiceService
 
     private static void TryStartNextQueuedKillVoice(Player player, VoicePlaybackState state)
     {
-        if (!CombatManager.Instance.IsInProgress)
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding)
         {
             state.PendingKillVoiceLines.Clear();
             return;
@@ -942,6 +1026,8 @@ internal static class ShinGetterVoiceService
             preparationDone?.TrySetResult(true);
             if (state.ActiveDamageResponsePlayer == audioPlayer)
                 state.ActiveDamageResponsePlayer = null;
+            if (state.NoLossPlayer == audioPlayer)
+                state.NoLossPlayer = null;
 
             if (GodotObject.IsInstanceValid(audioPlayer))
                 audioPlayer.QueueFree();
@@ -1010,6 +1096,8 @@ internal static class ShinGetterVoiceService
         {
             state.ActiveVoicePlayers.Clear();
             state.ActiveDamageResponsePlayer = null;
+            state.NoLossPlayer = null;
+            state.NoLossSubtitleGeneration = -1;
             state.StarSlashPreparationPlayer = null;
             state.StarSlashPreparationDone?.TrySetResult(false);
             state.StarSlashPreparationDone = null;
@@ -1257,6 +1345,8 @@ internal static class ShinGetterVoiceService
         public readonly Queue<VoiceLine> PendingKillVoiceLines = new();
         public bool IsStoppingVoiceAudio;
         public AudioStreamPlayer? ActiveDamageResponsePlayer;
+        public AudioStreamPlayer? NoLossPlayer;
+        public int NoLossSubtitleGeneration = -1;
         public NSpeechBubbleVfx? CurrentSubtitle;
         public int SubtitleGeneration;
         public bool ShouldPlayShiningSparkFollowUp;

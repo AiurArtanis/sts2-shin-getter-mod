@@ -22,7 +22,7 @@ using ShinGetterMod.Patches;
 namespace ShinGetterMod.Models.Powers;
 
 /// <summary>
-/// 战机分离。记录本回合此状态生效后的友方伤害，并在一次足额攻击命中时回避。
+/// 战机分离。累计己方回合内的友方伤害，在敌方回合回避一次不超过累计值的攻击。
 /// </summary>
 public sealed class SGP_OpenGet : PowerModel
 {
@@ -47,6 +47,8 @@ public sealed class SGP_OpenGet : PowerModel
 
     protected override object InitInternalData() => new Data();
 
+    private bool CanAvoidNow => Owner.CombatState is { } combat && combat.CurrentSide != Owner.Side;
+
     internal bool WouldAvoidIntent(int totalDamage) =>
         totalDamage > 0 && totalDamage <= DisplayAmount && Owner.Player != null;
 
@@ -57,6 +59,10 @@ public sealed class SGP_OpenGet : PowerModel
         Creature? dealer)
     {
         if (target != Owner || !props.IsPoweredAttack() || Owner.Player == null)
+            return false;
+
+        // Shade also asks during enemy intent previews, which predict the next turn.
+        if (!CanAvoidNow && !ShinGetterOpenGetIntentPatch.IsCalculatingIntentDamage)
             return false;
 
         Data data = GetInternalData<Data>();
@@ -75,7 +81,7 @@ public sealed class SGP_OpenGet : PowerModel
             && shade?.WouldPreventCurrentHit(dealer) != true;
     }
 
-    internal bool IsAvoidingCurrentHit => GetInternalData<Data>().WillAvoidCurrentHit;
+    internal bool IsAvoidingCurrentHit => CanAvoidNow && GetInternalData<Data>().WillAvoidCurrentHit;
 
     internal bool TryAvoidFinalDamage(
         Creature target,
@@ -156,7 +162,7 @@ public sealed class SGP_OpenGet : PowerModel
             return;
 
         data.WillAvoidCurrentHit = false;
-        if (Owner.Player is not { } player)
+        if (!CanAvoidNow || Owner.Player is not { } player)
             return;
 
         data.AvoidanceTriggered = true;
