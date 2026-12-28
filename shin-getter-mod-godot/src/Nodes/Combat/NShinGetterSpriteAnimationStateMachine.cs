@@ -57,7 +57,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         string? clip = NShinGetterSpine.Select(sprite, cardName);
         state.CardClip = clip != null;
         animationName = clip ?? animationName;
-        if (clip is null or "cast" or "cyclone") ensureLoaded(sprite, animationName);
+        if (clip is null or "attack" or "cast" or "cyclone") ensureLoaded(sprite, animationName);
         EnsureSignalConnected(sprite, state);
 
         SpriteFrames? frames = sprite.SpriteFrames;
@@ -87,7 +87,6 @@ internal static class NShinGetterSpriteAnimationStateMachine
         {
             "getter_beam" => NShinGetterSpine.BeamRate,
             "daisetsuzan" => 1.91f / (1.27f + 0.32f),
-            "plasma_drill_hurricane" when cardName == "SGC_TornadoDrill" => 1.8f / 1.02f,
             "plasma_drill_hurricane" when cardName == "SGC_HurricaneStrike" => 1.8f / 0.94f,
             "plasma_drill_hurricane" => 1.8f / 0.9f,
             "claw_slash" => 0.6f / (cardName == "SGC_Avalanche" ? 0.32f : 0.5f),
