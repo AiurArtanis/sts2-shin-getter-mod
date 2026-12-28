@@ -64,17 +64,14 @@ internal static class ShinGetterIncomingAttackVoicePatch
         CombatVoiceBatches.Incoming.Value = __state;
 }
 
-[HarmonyPatch(typeof(MonsterModel), nameof(MonsterModel.PerformMove))]
-internal static class ShinGetterSummonVoiceBatchPatch
+[HarmonyPatch(typeof(CombatRoom), nameof(CombatRoom.Exit))]
+internal static class ShinGetterCombatEventVoiceExitPatch
 {
-    private static void Prefix(out HashSet<ICombatState>? __state)
+    private static void Prefix(CombatRoom __instance)
     {
-        __state = CombatVoiceBatches.Summons.Value;
-        CombatVoiceBatches.Summons.Value = new(ReferenceEqualityComparer.Instance);
+        foreach (Player player in __instance.CombatState.Players)
+            ShinGetterVoiceService.StopCombatEventVoices(player);
     }
-
-    private static void Finalizer(HashSet<ICombatState>? __state) =>
-        CombatVoiceBatches.Summons.Value = __state;
 }
 
 // Target the one overload that iterates the results, never the preview or MoveNext.
