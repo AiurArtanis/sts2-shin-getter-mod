@@ -70,6 +70,17 @@ internal sealed partial class NShinGetterSpine : Node2D
     internal static bool IsRendering(AnimatedSprite2D sprite) =>
         sprite.GetNodeOrNull<NShinGetterSpine>(DriverName)?._showing == true;
 
+    // A fixed TalkPos misses the head as the caster rises. Read this sprite's
+    // evaluated pose in viewport coordinates without changing its track or aim.
+    internal static Vector2? SunshineSpeaker(AnimatedSprite2D sprite)
+    {
+        var driver = sprite.GetNodeOrNull<NShinGetterSpine>(DriverName);
+        if (driver is not { _showing: true, _rig: { } rig } || !IsInstanceValid(rig)
+            || !rig.IsInsideTree() || rig.IsQueuedForDeletion()) return null;
+        Vector2 head = rig.Call("get_global_bone_transform", "head").AsTransform2D().Origin;
+        return head.IsFinite() ? rig.GetCanvasTransform() * head : null;
+    }
+
     internal static void SetSeparation(AnimatedSprite2D sprite, bool reverse)
     {
         if (Attach(sprite) is { } driver) driver._separating = reverse;
