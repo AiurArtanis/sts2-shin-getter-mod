@@ -47,6 +47,9 @@ def card_contract(source: str) -> None:
                   "CardSelectCmd.Selector == null", "!NonInteractiveMode.IsActive",
                   "RunManager.Instance.NetService.Type != NetGameType.Replay"):
         has(play, token, "Preparation must mirror real native UI eligibility")
+    for token in ("if (cardPlay.Target == null) return;", "combat.ContainsCreature(cardPlay.Target)",
+                  "cardPlay.Target.Side == CombatSide.Enemy", "cardPlay.Target.IsAlive && cardPlay.Target.IsHittable"):
+        has(play, token, "Reject invalid targets before holding impact")
     require("RequireManualConfirmation = true" not in source, "Do not force UI for native automatic selections")
     ordered(play, ["NShinGetterStarSlashSequence.TryCreate(Owner)", "try",
                    "if (willChoose && sequence != null)", "Task preparationVoice = ShinGetterVoiceService.TryPlayStarSlashPreparation(this);",
@@ -56,9 +59,10 @@ def card_contract(source: str) -> None:
                    "Math.Min(selected.Sum(SumOriginalCardValues), 50m)", "await CardCmd.Exhaust(choiceContext, card);",
                    "ShinGetterCombatVfx.FlashHotBloodIcon(Owner.Creature);",
                    "if (HasForm(Owner, ShinGetterForm.Getter1))", "await PowerCmd.Apply<SGP_HotBlood>",
-                   "await sequence.PlayToImpact();", "recovery = sequence.Recover();",
-                   "impactVfx = ShinGetterCombatVfx.PlayHeavyCleave", "Task damage = DamageCmd.Attack",
-                   '.WithHitFx("vfx/vfx_giant_horizontal_slash")',
+                   "await sequence.PlayToImpact();", "if (!CanStrike()) return;", "var attack = DamageCmd.Attack",
+                   '.WithHitFx("vfx/vfx_giant_horizontal_slash")', "sequence.BeginImpact(cardPlay.Target);",
+                   "impactVfx = ShinGetterCombatVfx.PlayHeavyCleave", "Task damage = attack.Execute(choiceContext);",
+                   "recovery = sequence?.Recover(attack, cardPlay.Target, damage) ?? Task.CompletedTask;",
                    "await Task.WhenAll(damage, impactVfx, recovery);", "finally", "sequence?.Close();",
                    "ShinGetterVoiceService.FinishStarSlashPreparation(Owner);"], "Selection/confirmation/exhaust/impact/cleanup")
     before_ui = play[:play.index("await CardSelectCmd.FromCombatPile")]
@@ -94,15 +98,29 @@ def sequence_contract(source: str) -> None:
                      "(_data.ImpactTime - _data.HoldTime) / CleaveSpeed"], "Remaining voice/bounded hold/accelerated cleave")
     has(impact, "- (_data.ImpactTime - _data.HoldTime) / CleaveSpeed", "Voice hold accounts for accelerated stroke")
     has(source, "private const float CleaveSpeed = 1.5f;", "Cleave and recovery run 50 percent faster")
-    recovery = block(source, "public async Task Recover()")
-    ordered(recovery, ["if (_closed) return;", "await Phase(_data.ImpactTime, _data.TotalTime,",
+    for token in ("private const float ImpactHold = 0.5f;", "_combatId = CombatManager.Instance.CurrentCombatId",
+                  "ShinGetterCombatVfx.IsCurrentRoom(_room)", "CombatManager.Instance.IsCurrentLiveCombat(_combatId)",
+                  "(_holdingImpact || !CombatManager.Instance.IsOverOrEnding)", "float hit = dragon ? 1.2833f : 1.2333f;",
+                  "NShinGetterSpine.Seek(_sprite, seconds);"):
+        has(source, token, "Star Slash stops only on the current actor's impact frame in the current combat")
+    begin = block(source, "public void BeginImpact(Creature target)")
+    ordered(begin, ["if (_closed) return;", "e != target && e.IsAlive", "_holdingImpact = true;"],
+            "Capture roster before Execute, not after death cleanup")
+    recovery = block(source, "public async Task Recover(AttackCommand attack, Creature target, Task damage)")
+    ordered(recovery, ["if (_closed) return;", "!_soleEnemy || !target.IsDead", "damage.IsCanceled || damage.IsFaulted",
+                       "combat.Enemies.Any(e => e.IsAlive)", "if (!attack.Results.Any()) return !damage.IsCompleted;",
+                       "result.Receiver == target && result.WasTargetKilled",
+                       "await Phase(_data.ImpactTime, _data.ImpactTime, ImpactHold);",
+                       "2f * ImpactHold - (_clock - start)", "remaining > 0f && KeepImpact()", "_keepImpact = KeepImpact;",
+                       "await Phase(_data.ImpactTime, _data.ImpactTime, remaining);", "_keepImpact = null;",
+                       "_holdingImpact = false;", "await Phase(_data.ImpactTime, _data.TotalTime,",
                        "(_data.TotalTime - _data.ImpactTime) / CleaveSpeed", "Close();"],
             "Recovery closes independently of damage hooks")
     phase = block(source, "private Task Phase(")
     has(phase, "if (_closed || !CanContinue())", "Every phase rechecks visual ownership before mutation")
     process = block(source, "public override void _Process(")
     ordered(process, ["!CanContinue()", "Close(); return;", "if (CombatManager.Instance.IsPaused) return;",
-                      "_clock +=", "SetPose(time)", "_phaseDone.TrySetResult(true)",
+                      "_clock +=", "if (_keepImpact != null && !_keepImpact()) progress = 1f;", "SetPose(time)", "_phaseDone.TrySetResult(true)",
                       "if (_prepared.IsCompleted && _preparationVoice.IsCompleted)",
                       "_selectionReady?.TrySetResult(true)"], "Pause/interrupt/resume clock and actual audio/raise gate")
     pose = block(source, "private void SetPose(")
@@ -282,11 +300,23 @@ def source_checks() -> int:
     sources = {CARD: read(CARD), SEQUENCE: read(SEQUENCE), DATA: read(DATA), VOICE: read(VOICE)}
     for path, gate in ((CARD, card_contract), (SEQUENCE, sequence_contract), (VOICE, voice_contract), (DATA, data_contract)):
         gate(sources[path])
+    cleave = block(read("src/Nodes/Vfx/ShinGetterCombatVfx.cs"), "public static async Task PlayHeavyCleave(")
+    require("DoHitStop" not in cleave and "TimeScale" not in cleave, "Star Slash must not freeze global time")
     mutants = [
+        (card_contract, CARD, "cardPlay.Target.IsHittable", "true"),
+        (sequence_contract, SEQUENCE, "ImpactHold = 0.5f", "ImpactHold = 1f"),
+        (sequence_contract, SEQUENCE, "_holdingImpact || !CombatManager.Instance.IsOverOrEnding", "true"),
+        (sequence_contract, SEQUENCE, "float hit = dragon ? 1.2833f : 1.2333f;", "float hit = 1.2333f;"),
         (card_contract, CARD, "pile.Cards.Count > prefs.MinSelect", "pile.Cards.Count >= prefs.MinSelect"),
         (card_contract, CARD, "if (willChoose && sequence != null)", "if (sequence != null)"),
         (card_contract, CARD, "await sequence.WaitForSelection(preparationVoice);", "_ = sequence.WaitForSelection(preparationVoice);"),
-        (card_contract, CARD, "recovery = sequence.Recover();", "await sequence.Recover();"),
+        (card_contract, CARD, "recovery = sequence?.Recover(attack, cardPlay.Target, damage)", "recovery = Task.CompletedTask"),
+        (sequence_contract, SEQUENCE, "return !damage.IsCompleted;", "return false;"),
+        (sequence_contract, SEQUENCE, "damage.IsCanceled || damage.IsFaulted", "false"),
+        (sequence_contract, SEQUENCE, "_keepImpact != null && !_keepImpact()", "false"),
+        (sequence_contract, SEQUENCE, "result.Receiver == target && result.WasTargetKilled", "target.IsDead"),
+        (sequence_contract, SEQUENCE, "e != target && e.IsAlive", "false"),
+        (sequence_contract, SEQUENCE, "2f * ImpactHold - (_clock - start)", "2f * ImpactHold"),
         (card_contract, CARD, "await Task.WhenAll(damage, impactVfx, recovery);", "await damage;"),
         (card_contract, CARD, "await CardSelectCmd.FromCombatPile", "CardSelectCmd.FromCombatPile"),
         (card_contract, CARD, "await sequence.PlayToImpact();", "_ = sequence.PlayToImpact();"),
