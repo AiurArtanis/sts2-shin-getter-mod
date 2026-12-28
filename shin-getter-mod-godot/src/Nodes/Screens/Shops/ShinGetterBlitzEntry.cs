@@ -28,21 +28,35 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
     private readonly Func<Task<bool>> _claim;
     private readonly Func<IEnumerable<IHoverTip>> _tips;
     private readonly Func<LocString> _description;
+    private readonly Func<bool>? _hasTarget;
     private readonly ModelId? _modelId;
 
     public override BlitzMerchantEntryType MerchantEntryType { get; }
     public override LocString Title => new("merchant_room", "SHIN_GETTER_BLITZ.title");
-    public override LocString Description => _description();
+    // Recheck before UpdateEntries decides whether to preserve the last slot, not just on click.
+    public override bool IsStocked => base.IsStocked && (_hasTarget?.Invoke() ?? true);
+    public override LocString Description => base.IsStocked && !IsStocked
+        ? new LocString("merchant_room", "SHIN_GETTER_BLITZ.no_target") : _description();
     protected override IEnumerable<IHoverTip> ExtraHoverTips => _tips();
 
     private ShinGetterBlitzEntry(Player player, BlitzMerchantEntryType type, Func<LocString> description,
-        Func<Task<bool>> claim, Func<IEnumerable<IHoverTip>> tips, ModelId? modelId = null) : base(player)
+        Func<Task<bool>> claim, Func<IEnumerable<IHoverTip>> tips, ModelId? modelId = null,
+        Func<bool>? hasTarget = null) : base(player)
     {
         MerchantEntryType = type;
         _description = description;
+        _hasTarget = hasTarget;
         _claim = claim;
         _tips = tips;
         _modelId = modelId;
+    }
+
+    protected override void UpdateEntry()
+    {
+        // A duplicate relic cannot be reclaimed. Deck targets can return on a later purchase;
+        // leave their status reversible until native zero-choice cleanup disables them.
+        if (MerchantEntryType == BlitzMerchantEntryType.Relic && base.IsStocked && !IsStocked)
+            SetDisabled();
     }
 
     private bool _claiming;
@@ -76,13 +90,13 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
                 yield return Card<SGC_WispCoordinate>(player);
                 yield return Card<SGC_PetalBreakthrough>(player);
                 if (!player.Deck.Cards.Any(card => card is SGC_TripleCyclone))
-                    yield return Card<SGC_TripleCyclone>(player);
+                    yield return Card<SGC_TripleCyclone>(player, unique: true);
                 if (!player.Deck.Cards.Any(card => card is SGC_DrillMissile))
-                    yield return Card<SGC_DrillMissile>(player);
+                    yield return Card<SGC_DrillMissile>(player, unique: true);
                 if (!player.Deck.Cards.Any(card => card is SGC_TabletOfTruth))
-                    yield return Card<SGC_TabletOfTruth>(player);
+                    yield return Card<SGC_TabletOfTruth>(player, unique: true);
                 if (!player.Deck.Cards.Any(card => card is SGC_Annotations))
-                    yield return Card<SGC_Annotations>(player);
+                    yield return Card<SGC_Annotations>(player, unique: true);
                 foreach (var relic in InvasionRelics(player))
                     if (relic != null)
                         yield return relic;
@@ -100,15 +114,17 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
                     yield return evolution;
                 if (GetterUpgrades(player).Any())
                     yield return new(player, BlitzMerchantEntryType.CardUpgrade, () => Mandala("GUARDIAN_GOD"),
-                        () => UpgradeGetters(player), () => Array.Empty<IHoverTip>());
+                        () => UpgradeGetters(player), () => Array.Empty<IHoverTip>(),
+                        hasTarget: () => GetterUpgrades(player).Any());
                 break;
             case 2:
                 if (!player.Deck.Cards.Any(card => card is SGC_ShinForm))
-                    yield return Card<SGC_ShinForm>(player);
+                    yield return Card<SGC_ShinForm>(player, unique: true);
                 if (player.GetRelic<SGR_GetterFurnace>() != null && player.GetRelic<SGR_EmperorsFragment>() == null)
                     yield return new(player, BlitzMerchantEntryType.Relic, () => Mandala("SOLAR_BATTLESHIP"),
                         () => ReplaceFurnace(player), () => HoverTipFactory.FromRelic<SGR_EmperorsFragment>(),
-                        ModelDb.Relic<SGR_EmperorsFragment>().Id);
+                        ModelDb.Relic<SGR_EmperorsFragment>().Id,
+                        () => player.GetRelic<SGR_GetterFurnace>() != null && player.GetRelic<SGR_EmperorsFragment>() == null);
                 break;
         }
     }
@@ -147,7 +163,7 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
         }
 
         return new(player, BlitzMerchantEntryType.Relic, Describe, Obtain,
-            () => HoverTipFactory.FromRelic<T>(), ModelDb.Relic<T>().Id);
+            () => HoverTipFactory.FromRelic<T>(), ModelDb.Relic<T>().Id, () => player.GetRelic<T>() == null);
     }
 
     private static ShinGetterBlitzEntry? Potions(Player player, Rng rng)
@@ -199,8 +215,10 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
         public override void OnSkipped() { }
     }
 
-    private static ShinGetterBlitzEntry Card<T>(Player player) where T : CardModel
+    private static ShinGetterBlitzEntry Card<T>(Player player, bool unique = false) where T : CardModel
     {
+        bool HasTarget() => !unique || !player.Deck.Cards.Any(card => card is T);
+
         LocString Describe()
         {
             var description = new LocString("merchant_room", "SHIN_GETTER_BLITZ.add_card");
@@ -210,8 +228,6 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
 
         async Task<bool> Add()
         {
-            if (typeof(T) == typeof(SGC_ShinForm) && player.Deck.Cards.Any(card => card is SGC_ShinForm))
-                return false;
             var result = await CardPileCmd.Add(player.RunState.CreateCard<T>(player), PileType.Deck);
             if (result.success)
                 CardCmd.PreviewCardPileAdd(result, 2f);
@@ -219,18 +235,19 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
         }
 
         return new(player, BlitzMerchantEntryType.CardRewards, Describe, Add,
-            () => new IHoverTip[] { HoverTipFactory.FromCard<T>() }, ModelDb.Card<T>().Id);
+            () => new IHoverTip[] { HoverTipFactory.FromCard<T>() }, ModelDb.Card<T>().Id, HasTarget);
     }
 
     private static ShinGetterBlitzEntry? Enchant<T>(Player player, string key, Func<CardModel, bool> filter)
         where T : EnchantmentModel
     {
         var enchantment = ModelDb.Enchantment<T>();
-        if (!player.Deck.Cards.Any(card => filter(card) && enchantment.CanEnchant(card)))
+        bool HasTarget() => player.Deck.Cards.Any(card => filter(card) && enchantment.CanEnchant(card));
+        if (!HasTarget())
             return null;
         return new(player, BlitzMerchantEntryType.CardEnchant, () => Mandala(key),
             () => SGE_GetterMandala.EnchantCards<T>(player, filter, cancelable: true),
-            () => HoverTipFactory.FromEnchantment<T>(), enchantment.Id);
+            () => HoverTipFactory.FromEnchantment<T>(), enchantment.Id, HasTarget);
     }
 
     // Match the Getter family by stable ID; a remote player's translated title must not alter the roll.

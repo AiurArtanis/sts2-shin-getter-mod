@@ -103,6 +103,7 @@ def check_blitz():
     for card in direct:
         if f"!HasCard<{card}>(owner)" in invasions:
             assert f"!player.Deck.Cards.Any(card => card is {card})" in first
+            assert f"Card<{card}>(player, unique: true)" in first
     invasions += source("Events/ShinGetterEventInvasionService")
     relics = re.findall(r"yield return Relic<(SGR_\w+)>", entry)
     assert len(relics) == 7 and set(relics) == set(re.findall(r"RelicCmd.Obtain<(SGR_\w+)>", invasions))
@@ -120,6 +121,20 @@ def check_blitz():
     assert "slot is not ShinGetterBlitzEntry && slot.IsStocked" in patch
     assert patch.count("BlitzChoicesRemaining--") == 1 and "BlitzChoicesRemaining != 1" in patch
     assert "e is ShinGetterBlitzEntry && e.IsStocked" in patch
+    # The last normal debit checks stock BEFORE inventory refresh. Only a duplicate
+    # relic is permanent while choices remain. Deck targets can come back.
+    assert "IsStocked => base.IsStocked && (_hasTarget?.Invoke() ?? true)" in entry
+    refresh = entry.split("protected override void UpdateEntry()", 1)[1].split("private bool _claiming", 1)[0]
+    assert "MerchantEntryType == BlitzMerchantEntryType.Relic && base.IsStocked && !IsStocked" in refresh
+    assert "SetDisabled();" in refresh and "SetUsed" not in entry
+    assert "() => player.GetRelic<T>() == null" in entry
+    assert "hasTarget: () => GetterUpgrades(player).Any()" in second
+    assert "enchantment.Id, HasTarget" in entry and "filter(card) && enchantment.CanEnchant(card)" in entry
+    assert "Card<SGC_ShinForm>(player, unique: true)" in third
+    assert "!unique || !player.Deck.Cards.Any(card => card is T)" in entry
+    potion = entry.split("ShinGetterBlitzEntry? Potions(", 1)[1].split("private sealed class GiftPotion", 1)[0]
+    assert "hasTarget" not in potion and "HasOpenPotionSlots" not in potion
+    assert patch.index("e is ShinGetterBlitzEntry && e.IsStocked") < patch.index("BlitzChoicesRemaining--")
     assert "SGC_InsectVirus" not in entry and "SGC_BrokenDrill" not in entry
     assert second.count("yield return") == 6
     for name in ("SGC_AntiEvolution", "SGC_BackupPlan"):
@@ -161,7 +176,7 @@ def check_blitz():
     for lang in ("zhs", "eng", "jpn"):
         merchant = localized(lang, "merchant_room")
         for key in ("title", "add_card", "open_available", "open_used", "purchase_used",
-                    "relic", "potions", "remaining_potion", "gift_only"):
+                    "relic", "potions", "remaining_potion", "gift_only", "no_target"):
             assert merchant["SHIN_GETTER_BLITZ." + key]
         assert "{Relic}" in merchant["SHIN_GETTER_BLITZ.relic"]
         assert "{Card}" in merchant["SHIN_GETTER_BLITZ.add_card"]
