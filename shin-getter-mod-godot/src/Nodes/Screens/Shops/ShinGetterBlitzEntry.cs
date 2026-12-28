@@ -35,7 +35,8 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
     public override LocString Title => new("merchant_room", "SHIN_GETTER_BLITZ.title");
     // Recheck before UpdateEntries decides whether to preserve the last slot, not just on click.
     public override bool IsStocked => base.IsStocked && (_hasTarget?.Invoke() ?? true);
-    public override LocString Description => base.IsStocked && !IsStocked
+    internal bool IsWaitingForTarget => base.IsStocked && !IsStocked;
+    public override LocString Description => IsWaitingForTarget
         ? new LocString("merchant_room", "SHIN_GETTER_BLITZ.no_target") : _description();
     protected override IEnumerable<IHoverTip> ExtraHoverTips => _tips();
 
@@ -55,7 +56,7 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
     {
         // A duplicate relic cannot be reclaimed. Deck targets can return on a later purchase;
         // leave their status reversible until native zero-choice cleanup disables them.
-        if (MerchantEntryType == BlitzMerchantEntryType.Relic && base.IsStocked && !IsStocked)
+        if (MerchantEntryType == BlitzMerchantEntryType.Relic && IsWaitingForTarget)
             SetDisabled();
     }
 
@@ -193,8 +194,12 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
         }
 
         return new(player, BlitzMerchantEntryType.Potions,
-            () => new LocString("merchant_room", pending.Count == 2
-                ? "SHIN_GETTER_BLITZ.potions" : "SHIN_GETTER_BLITZ.remaining_potion"),
+            () => new LocString("merchant_room", pending.Count switch
+            {
+                0 => "SHIN_GETTER_BLITZ.potions_claimed",
+                1 => "SHIN_GETTER_BLITZ.remaining_potion",
+                _ => "SHIN_GETTER_BLITZ.potions"
+            }),
             Offer, () => pending.Select(p => HoverTipFactory.FromPotion(p)));
     }
 

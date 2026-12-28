@@ -3,6 +3,7 @@
   "SHIN_GETTER_BLITZ.relic": "Obtain [gold]{Relic}[/gold].",
   "SHIN_GETTER_BLITZ.potions": "Receive 2 random Shin Getter potions. If your slots are full, return for the rest before leaving this shop.",
   "SHIN_GETTER_BLITZ.remaining_potion": "Claim your last Shin Getter potion before leaving this shop.",
+  "SHIN_GETTER_BLITZ.potions_claimed": "Both Shin Getter potions have been claimed.",
   "SHIN_GETTER_BLITZ.gift_only": "0 choices left. Getter's Gift is still available.",
   "SHIN_GETTER_BLITZ.no_target": "No eligible target right now.",
   "SHIN_GETTER_BLITZ.add_card": "Add 1 [gold]{Card}[/gold] to your deck.",

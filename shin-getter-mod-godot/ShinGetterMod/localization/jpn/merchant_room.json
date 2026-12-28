@@ -3,6 +3,7 @@
   "SHIN_GETTER_BLITZ.relic": "レリック[gold]{Relic}[/gold]を獲得する。",
   "SHIN_GETTER_BLITZ.potions": "ランダムな真ゲッター専用ポーションを2本獲得する。空きが足りない場合は退店前に残りを受け取れる。",
   "SHIN_GETTER_BLITZ.remaining_potion": "退店前に残り1本の真ゲッター専用ポーションを受け取れる。",
+  "SHIN_GETTER_BLITZ.potions_claimed": "真ゲッター専用ポーションを2本とも受け取り済み。",
   "SHIN_GETTER_BLITZ.gift_only": "残り選択回数：0。ゲッターの贈り物は受け取れる。",
   "SHIN_GETTER_BLITZ.no_target": "現在、条件を満たす対象がない。",
   "SHIN_GETTER_BLITZ.add_card": "[gold]{Card}[/gold]を1枚デッキに加える。",
