@@ -23,6 +23,7 @@ public static partial class NShinGetterStaticVisuals
     private const float FusionTransitionHoldSeconds = 0.2f;
     private const float ShadeAfterimageSpacing = 182f;
     private const float ShinDragonOpenGetAlpha = 0.3f;
+    private const float FormFadeOutSeconds = 0.16f;
 
     public static Task ShowForm(
         Creature creature,
@@ -420,7 +421,10 @@ public static partial class NShinGetterStaticVisuals
             && from.Sprite.Name != "ShinDragon"
             && NShinGetterSpine.Prepare(from.Sprite, "evolve_dragon") != null)
         {
-            NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(from.Sprite, 2.4f / 0.82f);
+            // Instant skips the card and PowerCmd waits, not the form tween.
+            // Fit the authored rise into the remaining outgoing clock in that mode.
+            float evolutionSeconds = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant ? FormFadeOutSeconds : 0.82f;
+            NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(from.Sprite, 2.4f / evolutionSeconds);
             evolving = TryPlayCardAction(creature, "Cast", "SGC_ShinForm")
                 && from.Sprite.Animation == "evolve_dragon";
         }
