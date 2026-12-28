@@ -1128,6 +1128,8 @@ internal static class ShinGetterVoiceService
         if (localizationKey is "SHIN_GETTER.voice.shining" or "SHIN_GETTER.voice.spark")
             NShinGetterSparkSubtitleFollower.Attach(subtitle, player.Creature,
                 enlarge: localizationKey == "SHIN_GETTER.voice.spark");
+        else if (localizationKey == "SHIN_GETTER.voice.stonerSunshine")
+            NShinGetterSunshineSubtitle.Attach(subtitle, player.Creature, () => state.CurrentSubtitle == subtitle);
         state.CurrentSubtitle = subtitle;
         int generation = ++state.SubtitleGeneration;
         float displaySeconds = category == VoicePlaybackCategory.Opening
