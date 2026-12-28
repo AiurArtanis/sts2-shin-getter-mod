@@ -17,7 +17,8 @@ internal static class NShinGetterSpriteAnimationStateMachine
         AnimatedSprite2D sprite,
         string trigger,
         Action<AnimatedSprite2D, string> ensureLoaded,
-        string? cardName = null)
+        string? cardName = null,
+        bool fromDamageResult = false)
     {
         string? animationName = trigger switch
         {
@@ -53,6 +54,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         }
 
         state.PendingHit = null;
+        state.NativeHitStarted = false;
         NShinGetterSpine.Begin(sprite);
         string? clip = NShinGetterSpine.Select(sprite, cardName);
         state.CardClip = clip != null;
@@ -99,15 +101,32 @@ internal static class NShinGetterSpriteAnimationStateMachine
         };
         state.NextActionSpeedScale = 1f;
         sprite.Play(animationName);
-        if (cardName != null) sprite.SetFrameAndProgress(0, 0f);
+        // Hit and Block share the same clock. Play alone resumes that clock
+        // when a second hit lands during a guard or a previous hit.
+        if (cardName != null || trigger == "Hit") sprite.SetFrameAndProgress(0, 0f);
+        state.NativeHitStarted = trigger == "Hit" && !fromDamageResult;
         return true;
     }
 
-    internal static void DeferProtectedHit(AnimatedSprite2D sprite, Action<AnimatedSprite2D, string> ensureLoaded)
+    internal static void ReactToDamage(AnimatedSprite2D sprite, Action<AnimatedSprite2D, string> ensureLoaded)
     {
-        // Native Hit already played unless the card still owns the visible track.
+        if (!CombatManager.Instance.IsInProgress || CombatManager.Instance.IsOverOrEnding
+            || !sprite.IsVisibleInTree() || sprite.IsQueuedForDeletion())
+            return;
+
+        State state = States.GetOrCreateValue(sprite);
+        // A successful SetAnimationTrigger prefix is optional. Consume its
+        // acknowledgement once, never infer a hit from a guard animation alone.
+        bool started = state.NativeHitStarted && sprite.IsPlaying()
+            && sprite.Animation == NShinGetterSpriteSequence.BlockAnimationName;
+        state.NativeHitStarted = false;
+        if (started)
+            return;
+
         if (IsKeepingAttack(sprite))
-            States.GetOrCreateValue(sprite).PendingHit = ensureLoaded;
+            state.PendingHit = ensureLoaded;
+        else
+            TryPlay(sprite, "Hit", ensureLoaded, fromDamageResult: true);
     }
 
     internal static bool IsKeepingAttack(AnimatedSprite2D sprite)
@@ -144,8 +163,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
     {
         State state = States.GetOrCreateValue(sprite);
         EnsureSignalConnected(sprite, state);
-        ensureLoaded(sprite);
-        PlayIdle(sprite, state);
+        PlayIdle(sprite, state, ensureLoaded);
     }
 
     private static void EnsureSignalConnected(AnimatedSprite2D sprite, State state)
@@ -196,15 +214,18 @@ internal static class NShinGetterSpriteAnimationStateMachine
             or NShinGetterSpriteSequence.ShiningSparkAnimationName
             or NShinGetterSpriteSequence.StarSlashAnimationName;
 
-    private static void PlayIdle(AnimatedSprite2D sprite, State state)
+    private static void PlayIdle(AnimatedSprite2D sprite, State state, Action<AnimatedSprite2D>? ensureIdle = null)
     {
+        // Manual specials can be paused; loading idle can itself change Animation.
         var pending = sprite.Animation == state.ActiveOneShotAnimation ? state.PendingHit : null;
         state.PendingHit = null;
+        state.NativeHitStarted = false;
         state.CardClip = false;
         state.ActiveOneShotAnimation = string.Empty;
+        ensureIdle?.Invoke(sprite);
         if (pending != null && CombatManager.Instance.IsInProgress && !CombatManager.Instance.IsOverOrEnding
             && sprite.IsVisibleInTree() && sprite.Modulate.A > 0.01f
-            && !sprite.IsQueuedForDeletion() && TryPlay(sprite, "Hit", pending))
+            && !sprite.IsQueuedForDeletion() && TryPlay(sprite, "Hit", pending, fromDamageResult: true))
             return;
 
         if (sprite.SpriteFrames?.HasAnimation(NShinGetterSpriteSequence.IdleAnimationName) == true)
@@ -219,6 +240,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
     {
         public bool SignalConnected;
         public bool CardClip;
+        public bool NativeHitStarted;
         public Action<AnimatedSprite2D, string>? PendingHit;
         public string ActiveOneShotAnimation = string.Empty;
         public float NextActionSpeedScale = 1f;
