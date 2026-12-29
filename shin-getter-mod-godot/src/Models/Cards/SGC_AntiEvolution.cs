@@ -18,8 +18,8 @@ public sealed class SGC_AntiEvolution : ShinGetterEventCardBase
 
     protected override IEnumerable<DynamicVar> CanonicalVars => new DynamicVar[]
     {
-        new PowerVar<SGP_Evolution>(1m),
-        new PowerVar<SGP_Seal>(1m),
+        new PowerVar<SGP_Evolution>(2m),
+        new PowerVar<SGP_Seal>(2m),
     };
 
     public SGC_AntiEvolution()

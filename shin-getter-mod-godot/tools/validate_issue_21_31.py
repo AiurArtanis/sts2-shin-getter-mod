@@ -168,7 +168,7 @@ getter_will = (ROOT / "src" / "Models" / "Cards" / "SGC_GetterWill.cs").read_tex
 require(
     getter_will.index("await CardPileCmd.Add")
     < getter_will.index("TryPlayCardVoiceAtCustomTiming")
-    < getter_will.index("TryPlayCreatureActionAnimation")
+    < getter_will.index("NShinGetterSpine.PlayRayCard(this)")
     < getter_will.index("PowerCmd.Apply<SGP_Evolution>"),
     "Getter Will voice and Cast animation must play together after card selection and before its form bonus",
 )

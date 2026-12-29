@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -186,9 +187,9 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_Acceleration"] = "DashV2",
             ["SGC_GetterFlash"] = "DashV2",
             ["SGC_PetalBreakthrough"] = "DashV2",
+            ["SGC_LigerAssault"] = "DashV2",
             ["SGC_TornadoDrill"] = "DrillAttack",
             ["SGC_SpiralDrill"] = "DrillAttack",
-            ["SGC_LigerAssault"] = "DrillAttack",
             ["SGC_GetterClaw"] = "DrillAttack",
             ["SGC_HurricaneStrike"] = "DrillAttack",
         };
@@ -265,6 +266,8 @@ public abstract class ShinGetterCardBase : CardModel
             "SGC_GetterElbow",
             "SGC_GetterFlash",
             "SGC_GetterRush",
+            "SGC_GetterNova",
+            "SGC_GetterRayOverflow",
             "SGC_GetterWill",
             "SGC_PoseidonThunder",
             "SGC_SaintDragonRoar",
@@ -387,7 +390,7 @@ public abstract class ShinGetterCardBase : CardModel
         {
             completedHitCount++;
             if (completedHitCount < hitCount)
-                NShinGetterStaticVisuals.QueueNextActionSpeed(Owner.Creature, AcceleratedFollowupSpeedScale);
+                NShinGetterStaticVisuals.QueueFollowupSpeed(this, AcceleratedFollowupSpeedScale);
 
             return Task.CompletedTask;
         };
@@ -395,8 +398,16 @@ public abstract class ShinGetterCardBase : CardModel
 
     protected Task QueueAcceleratedFollowupAnimation()
     {
-        NShinGetterStaticVisuals.QueueNextActionSpeed(Owner.Creature, AcceleratedFollowupSpeedScale);
+        NShinGetterStaticVisuals.QueueFollowupSpeed(this, AcceleratedFollowupSpeedScale);
         return Task.CompletedTask;
+    }
+
+    public override Task AfterAttack(PlayerChoiceContext choiceContext, AttackCommand command)
+    {
+        // A dead target can end the hit loop after the next animation was queued.
+        if (ReferenceEquals(command.ModelSource, this))
+            NShinGetterStaticVisuals.ClearFollowupSpeed(this);
+        return base.AfterAttack(choiceContext, command);
     }
 
     protected Task PlayAcceleratedFollowupAnimation() =>
