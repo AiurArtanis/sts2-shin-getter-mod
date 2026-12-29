@@ -36,6 +36,10 @@ public sealed class SGC_LigerAssault : ShinGetterCardBase
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         int x = ResolveEnergyXValue() + (IsUpgraded ? 1 : 0);
+        // BeforeCardPlayed started the dash. Count Getter Two's buffs toward its lead-in.
+        Task dashCharge = x > 0 && cardPlay.PlayIndex == 0 && GetActionAnimationTrigger() == "Dash"
+            ? WaitForDashCharge()
+            : Task.CompletedTask;
         if (HasForm(Owner, ShinGetterForm.Getter2))
         {
             await PowerCmd.Apply<SGP_Shade>(choiceContext, Owner.Creature, DynamicVars["SGP_Shade"].BaseValue, Owner.Creature, this);
@@ -44,6 +48,7 @@ public sealed class SGC_LigerAssault : ShinGetterCardBase
         if (x <= 0)
             return;
 
+        await dashCharge;
         var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue).WithHitCount(x).FromCard(this, cardPlay)
             .TargetingRandomOpponents(CombatState)
             .AfterAttackerAnim(AccelerateFollowupAnimations(x))
