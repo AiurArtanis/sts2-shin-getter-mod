@@ -75,15 +75,15 @@ internal sealed partial class NShinGetterSpine : Node2D
         if (Attach(sprite) is { } driver) driver._separating = reverse;
     }
 
-    private static Resource LoadRig(string actor)
+    private static Resource LoadRig(string actor, string? atlasBase = null)
     {
         if (Cache.TryGetValue(actor, out var weak) && weak.TryGetTarget(out var shared)
             && IsInstanceValid(shared)) return shared;
-        string path = Root + actor + "/" + actor;
+        string path = Root + actor;
         var atlas = (Resource)ClassDB.Instantiate("SpineAtlasResource").AsGodotObject();
         var file = (Resource)ClassDB.Instantiate("SpineSkeletonFileResource").AsGodotObject();
         var data = (Resource)ClassDB.Instantiate("SpineSkeletonDataResource").AsGodotObject();
-        if (atlas.Call("load_from_atlas_file", path + ".atlas.txt").AsInt32() != (int)Error.Ok
+        if (atlas.Call("load_from_atlas_file", Root + (atlasBase ?? actor) + ".atlas.txt").AsInt32() != (int)Error.Ok
             || file.Call("load_from_file", path + ".spjson").AsInt32() != (int)Error.Ok)
             throw new InvalidOperationException("Could not load " + path);
         data.Call("set_atlas_res", atlas);
@@ -111,7 +111,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             };
             _scale = scale;
             _feet = feet;
-            _data = LoadRig(actor);
+            _data = LoadRig(actor + "/" + actor);
             _rig = (Node2D)ClassDB.Instantiate("SpineSprite").AsGodotObject();
             _rig.Call("set_update_mode", Manual);
             _rig.Call("set_skeleton_data_res", _data);
@@ -136,6 +136,7 @@ internal sealed partial class NShinGetterSpine : Node2D
 
     private void RestorePixels()
     {
+        ClearRay();
         if (_showing && IsInstanceValid(_host)) _host.SelfModulate = _tint;
         _sunshineAim = null;
         _showing = false;
@@ -146,6 +147,7 @@ internal sealed partial class NShinGetterSpine : Node2D
 
     public override void _Process(double delta)
     {
+        if (_ray is { } ray && !ray.CheckOwner()) ray.Cancel();
         if (!_host.IsVisibleInTree() || _host.Modulate.A <= 0.001f || !ReadyRig()) return;
         try { SyncPose(); }
         catch (Exception ex) { Fail(ex); }
@@ -208,6 +210,7 @@ internal sealed partial class NShinGetterSpine : Node2D
         _entry!.Call("set_track_time", seconds);
         _rig.Call("update_skeleton", 0f);
         if (wanted == "getter_beam") UpdateBeam();
+        _ray?.Sample(seconds);
         PlayCue(seconds);
     }
 
@@ -215,6 +218,7 @@ internal sealed partial class NShinGetterSpine : Node2D
     internal static string? Select(AnimatedSprite2D sprite, string? card)
     {
         if (card == null) return null;
+        if (RayClip(sprite, card) is { } ray) return Prepare(sprite, ray);
         string? clip = (card, sprite.Name.ToString()) switch
         {
             ("SGC_GetterBeam" or "SGC_FinalGetterBeam", _) => "getter_beam",
@@ -254,6 +258,7 @@ internal sealed partial class NShinGetterSpine : Node2D
     internal static void Begin(AnimatedSprite2D sprite)
     {
         if (Attach(sprite) is not { } driver) return;
+        driver.ClearRay();
         driver._sunshineAim = null;
         driver._manualTime = -1f;
         driver._cuePlayed = false;

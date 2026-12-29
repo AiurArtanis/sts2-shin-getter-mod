@@ -1,0 +1,20 @@
+rays.png
+size: 2048,1024
+filter: Linear,Linear
+repeat: none
+bloom
+  bounds: 1,1,510,510
+pulse
+  bounds: 514,1,510,510
+shell
+  bounds: 1027,1,510,510
+star
+  bounds: 1540,1,500,500
+fan
+  bounds: 1,514,1000,500
+filament
+  bounds: 1005,515,1020,187
+spear
+  bounds: 1005,706,1020,116
+bolt
+  bounds: 1005,826,1020,180
