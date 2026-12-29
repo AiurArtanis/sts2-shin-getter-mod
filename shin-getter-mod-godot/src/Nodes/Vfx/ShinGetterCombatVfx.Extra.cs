@@ -17,6 +17,7 @@ using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Cards;
 using MegaCrit.Sts2.Core.Nodes.Vfx.Utilities;
 using MegaCrit.Sts2.Core.TestSupport;
+using ShinGetterMod.Models.Cards;
 using ShinGetterMod.Nodes.Combat;
 
 namespace ShinGetterMod.Nodes.Vfx;
@@ -69,7 +70,7 @@ internal static partial class ShinGetterCombatVfx
                     .SetEase(Tween.EaseType.Out)
                     .SetTrans(Tween.TransitionType.Back);
                 await Cmd.Wait(0.21f);
-            });
+            }, cardName: nameof(SGC_DiveStrike));
     }
 
     public static async Task PlayFlashRush(Creature owner, Creature target)

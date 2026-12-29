@@ -10,6 +10,8 @@ internal static class NShinGetterSpriteAnimationStateMachine
 {
     private static readonly ConditionalWeakTable<AnimatedSprite2D, State> States = new();
 
+    internal static int ActionVersion(AnimatedSprite2D sprite) => States.GetOrCreateValue(sprite).ActionVersion;
+
     public static bool TryPlay(AnimatedSprite2D sprite, string trigger) =>
         TryPlay(sprite, trigger, NShinGetterSpriteSequence.EnsureLoaded);
 
@@ -82,6 +84,8 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return true;
         }
 
+        // A protected no-op also returns true. Only a real start owns later phase updates.
+        state.ActionVersion++;
         state.ActiveOneShotAnimation = animationName;
         sprite.SpeedScale = clip switch
         {
@@ -183,6 +187,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         // The next card owns a fresh track. Only an explicitly controlled
         // sequence can outlive this boundary, not an earlier Dragon attack.
         if (newCard && !manual) return false;
+        if (manual && trigger == "StonerSunshine") return true;
         return (sprite.IsPlaying() || manual)
             && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
                 || star && trigger is "Block" or "Idle")
@@ -217,6 +222,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
 
     private sealed class State
     {
+        public int ActionVersion;
         public bool SignalConnected;
         public bool CardClip;
         public Action<AnimatedSprite2D, string>? PendingHit;
