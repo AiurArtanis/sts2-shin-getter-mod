@@ -75,7 +75,7 @@ def validate_stoner_sunshine() -> None:
         "ShinGetterCombatVfx.PlayEnergyBall(",
     )
     card_text = read(card_path)
-    if card_text.count('TryPlayCreatureActionAnimation(Owner.Creature, "Cast")') != 1:
+    if card_text.count('TryPlayCardAction(Owner.Creature, "Cast", nameof(SGC_StonerSunshine))') != 1:
         raise AssertionError("only Getter Two/Three may explicitly play the shared Cast animation")
     if card_text.count(".WithNoAttackerAnim()") != 2:
         raise AssertionError("Stoner Sunshine attacks must not replay the explicit Cast animation")

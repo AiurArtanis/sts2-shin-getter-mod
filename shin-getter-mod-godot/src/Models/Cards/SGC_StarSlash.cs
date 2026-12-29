@@ -116,6 +116,7 @@ public sealed class SGC_StarSlash : ShinGetterCardBase
                 1f,
                 1f,
                 () => ShinGetterCombatVfx.PlayHeavyCleave(Owner.Creature, new[] { target }),
+                cardName: nameof(SGC_StarSlash),
                 firstHalfDurationOverride: 0.5f);
     }
 
