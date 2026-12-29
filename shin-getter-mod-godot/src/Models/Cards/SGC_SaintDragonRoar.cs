@@ -61,30 +61,42 @@ public sealed class SGC_SaintDragonRoar : ShinGetterCardBase
             .Where(card => card != this
                 && card.GetType().Name.Contains("Getter", StringComparison.Ordinal))
             .ToList();
-        if (getterCards.Count < 3)
+        NShinGetterSpine.RayPlayback? rays = null;
+        bool custom = HasForm(Owner, ShinGetterForm.Getter1);
+        void StartRoar()
+        {
             ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out _);
+            if (custom) rays = NShinGetterSpine.PlayRayCard(this);
+        }
+        if (getterCards.Count < 3)
+            StartRoar();
 
         for (int index = 0; index < getterCards.Count; index++)
         {
             if (getterCards.Count >= 3 && index == getterCards.Count - 3)
-                ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out _);
+                StartRoar();
 
             await CardCmd.Exhaust(choiceContext, getterCards[index]);
         }
 
-        NShinGetterStaticVisuals.TryPlayCreatureActionAnimation(Owner.Creature, "Cast");
+        if (!custom)
+            NShinGetterStaticVisuals.TryPlayCardAction(Owner.Creature, "Cast", nameof(SGC_SaintDragonRoar));
+        if (rays != null) await rays.WaitForImpact();
+        if (!ReferenceEquals(Owner.Creature.CombatState, combatState)) return;
         decimal totalDamage = DynamicVars.Damage.BaseValue
             + getterCards.Count * DynamicVars["BurnDamage"].BaseValue;
         await DamageCmd.Attack(totalDamage).FromCard(this, cardPlay)
             .TargetingAllOpponents(combatState)
             .WithNoAttackerAnim()
-            .BeforeDamage(() => ShinGetterCombatVfx.PlaySaintDragonRoarAtScreenCenter(Owner.Creature))
+            .BeforeDamage(() => rays == null
+                ? ShinGetterCombatVfx.PlaySaintDragonRoarAtScreenCenter(Owner.Creature) : Task.CompletedTask)
             .WithHitFx("vfx/vfx_starry_impact")
             .Execute(choiceContext);
 
         foreach (var enemy in combatState.GetOpponentsOf(Owner.Creature).Where(enemy => enemy.IsAlive))
             await CreatureCmd.Stun(enemy);
 
+        if (rays != null) await rays.WaitForEnd();
     }
 
     protected override void OnUpgrade()

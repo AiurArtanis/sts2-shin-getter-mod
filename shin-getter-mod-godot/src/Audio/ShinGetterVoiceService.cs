@@ -334,6 +334,7 @@ internal static class ShinGetterVoiceService
 
     private static bool UsesCustomCardVoiceTiming(CardModel card) =>
         card is SGC_GetterWill or SGC_SaintDragonRoar or SGC_PoseidonThunder or SGC_ExpansionStrike
+            or SGC_GetterNova or SGC_GetterRayOverflow
         || card is SGC_StonerSunshine
             && ShinGetterCardBase.IsInForm(card.Owner, ShinGetterForm.Getter1);
 

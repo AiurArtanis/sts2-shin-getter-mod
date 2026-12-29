@@ -265,6 +265,8 @@ public abstract class ShinGetterCardBase : CardModel
             "SGC_GetterElbow",
             "SGC_GetterFlash",
             "SGC_GetterRush",
+            "SGC_GetterNova",
+            "SGC_GetterRayOverflow",
             "SGC_GetterWill",
             "SGC_PoseidonThunder",
             "SGC_SaintDragonRoar",

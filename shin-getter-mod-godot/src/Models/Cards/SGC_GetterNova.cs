@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.ValueProps;
 using MegaCrit.Sts2.Core.Models.Powers;
+using ShinGetterMod.Audio;
+using ShinGetterMod.Nodes.Combat;
 using ShinGetterMod.Models.Powers;
 using ShinGetterMod.Nodes.Vfx;
 
@@ -32,10 +34,20 @@ public sealed class SGC_GetterNova : ShinGetterCardBase
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        await ShinGetterCombatVfx.PlayGetterNova(Owner.Creature, CombatState.GetOpponentsOf(Owner.Creature));
+        var combat = CombatState;
+        if (combat == null) return;
+        if (cardPlay.PlayIndex == 0)
+            ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out _);
+        var rays = NShinGetterSpine.PlayRayCard(this);
+        if (rays != null)
+            await rays.WaitForImpact();
+        else
+            await ShinGetterCombatVfx.PlayGetterNova(Owner.Creature, combat.GetOpponentsOf(Owner.Creature));
+        if (!ReferenceEquals(Owner.Creature.CombatState, combat)) return;
         await PowerCmd.Apply<VigorPower>(choiceContext, Owner.Creature, DynamicVars["VigorPower"].BaseValue, Owner.Creature, this);
-        foreach (var creature in CombatState.GetOpponentsOf(Owner.Creature).Where(creature => creature.IsAlive))
+        foreach (var creature in combat.GetOpponentsOf(Owner.Creature).Where(creature => creature.IsAlive))
             await PowerCmd.Apply<SGP_Radiation>(choiceContext, creature, DynamicVars["SGP_Radiation"].BaseValue, Owner.Creature, this);
+        if (rays != null) await rays.WaitForEnd();
     }
 
     protected override void OnUpgrade()
