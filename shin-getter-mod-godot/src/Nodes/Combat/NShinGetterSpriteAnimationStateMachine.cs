@@ -8,6 +8,8 @@ namespace ShinGetterMod.Nodes.Combat;
 
 internal static class NShinGetterSpriteAnimationStateMachine
 {
+    // A named start takes over the previous card without matching a card-specific Spine clip.
+    internal const string OtherCardCast = "<other-card-cast>";
     private static readonly ConditionalWeakTable<AnimatedSprite2D, State> States = new();
 
     public static bool TryPlay(AnimatedSprite2D sprite, string trigger) =>
@@ -52,6 +54,22 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return true;
         }
 
+        // Radiated can damage its player immediately. Defer only Hit, never
+        // lock out an anonymous attack or cast belonging to the next card.
+        if (state.DeferCastHit && sprite.IsPlaying() && sprite.Animation == state.ActiveOneShotAnimation)
+        {
+            if (trigger == "Hit")
+            {
+                state.PendingHit = ensureLoaded;
+                return true;
+            }
+
+            // Play alone resumes the same clock on a following native cast.
+            if (trigger == "Cast" && cardName == null)
+                sprite.SetFrameAndProgress(0, 0f);
+        }
+
+        state.DeferCastHit = cardName == OtherCardCast;
         state.PendingHit = null;
         NShinGetterSpine.Begin(sprite);
         string? clip = NShinGetterSpine.Select(sprite, cardName);
@@ -201,6 +219,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         var pending = sprite.Animation == state.ActiveOneShotAnimation ? state.PendingHit : null;
         state.PendingHit = null;
         state.CardClip = false;
+        state.DeferCastHit = false;
         state.ActiveOneShotAnimation = string.Empty;
         if (pending != null && CombatManager.Instance.IsInProgress && !CombatManager.Instance.IsOverOrEnding
             && sprite.IsVisibleInTree() && sprite.Modulate.A > 0.01f
@@ -219,6 +238,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
     {
         public bool SignalConnected;
         public bool CardClip;
+        public bool DeferCastHit;
         public Action<AnimatedSprite2D, string>? PendingHit;
         public string ActiveOneShotAnimation = string.Empty;
         public float NextActionSpeedScale = 1f;
