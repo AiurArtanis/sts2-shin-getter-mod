@@ -46,7 +46,7 @@ public sealed class SGC_GetterFlash : ShinGetterCardBase
                     0.75f,
                     2f,
                     () => ShinGetterCombatVfx.PlayFlashRush(Owner.Creature, cardPlay.Target),
-                    0.74f, cardName: nameof(SGC_GetterFlash));
+                    cardName: nameof(SGC_GetterFlash), fallbackFirstHalfDuration: 0.74f);
             })
             .Execute(choiceContext);
     }

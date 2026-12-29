@@ -33,6 +33,11 @@ def check(rig, actor):
     assert "socket_beam" in {b["name"] for b in rig["bones"]}
     expected = set(SHARED + PER_FORM[actor].split())
     dragon = actor == "shin_getter_dragon"
+    rays = {"saint_dragon_roar", "getter_will", "getter_ray_overflow", "getter_nova"}
+    if dragon or actor == "getter_one":
+        expected.update(rays)
+    if actor == "getter_one":
+        expected.update("divine_" + name for name in rays)
     if not dragon:
         expected.update(["fusion", "separation", "evolve_dragon"])
     assert set(rig["animations"]) == expected, actor
@@ -101,7 +106,7 @@ def main():
             except AssertionError:
                 continue
             raise AssertionError("Accepted invalid " + remove)
-    assert clips == 65 and pages == len(uids) == 47
+    assert clips == 65 + 12 and pages == len(uids) == 47
     combat = ROOT / "src/Nodes/Combat"
     driver = (combat / "NShinGetterSpine.cs").read_text(encoding="utf-8")
     assert "DamageCmd" not in driver and "Rng." not in driver and "RestorePixels();" in driver
@@ -135,7 +140,7 @@ def main():
         except AssertionError:
             continue
         raise AssertionError("Accepted mutation " + token)
-    print("issue#313 PASS: 4 rigs, 65 clips, 47 pages, 16 resource and 12 review mutations rejected. Static only.")
+    print("issue#313 PASS: 4 rigs, 65 original + 12 issue#343 clips, 47 pages, 16 resource and 12 review mutations rejected. Static only.")
 
 
 if __name__ == "__main__":

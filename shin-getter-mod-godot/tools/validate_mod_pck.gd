@@ -50,6 +50,14 @@ func _initialize() -> void:
 			var page := str(line).strip_edges()
 			if page.ends_with(".png"):
 				ensure(expected.has(directory + page + ".import"), "Missing rig texture: " + directory + page)
+		if actor in ["getter_one", "shin_getter_dragon"] and rig is Dictionary:
+			for clip in ["saint_dragon_roar", "getter_will", "getter_ray_overflow", "getter_nova"]:
+				ensure(rig.animations.has(clip), "Missing card track: " + clip)
+				if actor == "getter_one":
+					ensure(rig.animations.has("divine_" + clip), "Missing divine track: " + clip)
+	var fx_dir := "res://animations/combat/shin_getter/card_rays/"
+	for file in ["rays.spjson", "nova.spjson", "rays.atlas.txt", "rays.png.import"]:
+		ensure(expected.has(fx_dir + file), "Missing Spine FX resource: " + file)
 	var textures := 0
 	var audio := 0
 	var atlases := 0

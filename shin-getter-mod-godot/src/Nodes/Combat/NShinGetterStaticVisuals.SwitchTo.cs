@@ -65,16 +65,17 @@ public static partial class NShinGetterStaticVisuals
             }
         }
         Vector2 nextBaseScale = next.Node.Scale;
-        next.Item.Visible = true;
+        bool dragonHandoff = previous != null && next.Item == sprites.ShinDragon.Item;
+        next.Item.Visible = !dragonHandoff;
         ActivateIdleAnimation(next);
         next.Item.Modulate = new Color(next.Item.Modulate, 0f);
         next.Node.Scale = nextBaseScale * 0.76f;
         next.Node.RotationDegrees = -5f;
 
         // The existing crossfade parameters also define the tactical-return clock's total length.
-        float fadeOutSeconds = 0.16f / animationSpeed;
-        float fadeInSeconds = 0.28f / animationSpeed;
-        float fadeInDelaySeconds = 0.06f / animationSpeed;
+        float fadeOutSeconds = FormFadeOutSeconds / animationSpeed;
+        float fadeInSeconds = (dragonHandoff ? 0.18f : 0.28f) / animationSpeed;
+        float fadeInDelaySeconds = dragonHandoff ? fadeOutSeconds : 0.06f / animationSpeed;
         float cleanupSeconds = 0.36f / animationSpeed;
         Tween transformTween = visuals.CreateTween().SetParallel();
         if (retreatSync != null) transformTween.Pause();
@@ -87,6 +88,18 @@ public static partial class NShinGetterStaticVisuals
                 .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
             transformTween.TweenProperty(previousVisual.Node, "scale", previousBaseScale * 1.18f, fadeOutSeconds)
                 .SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
+            if (dragonHandoff)
+            {
+                // The outgoing rig already draws the rising Dragon. Never show
+                // the independent idle rig over it, even on a large frame step.
+                transformTween.TweenCallback(Callable.From(() =>
+                {
+                    if (GodotObject.IsInstanceValid(previousVisual.Item))
+                        previousVisual.Item.Visible = false;
+                    if (GodotObject.IsInstanceValid(next.Item))
+                        next.Item.Visible = true;
+                })).SetDelay(fadeOutSeconds);
+            }
         }
         transformTween.TweenProperty(next.Item, "modulate:a", 1f, fadeInSeconds)
             .SetDelay(fadeInDelaySeconds).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);

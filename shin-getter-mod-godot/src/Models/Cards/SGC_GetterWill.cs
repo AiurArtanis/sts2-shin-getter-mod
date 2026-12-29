@@ -45,7 +45,7 @@ public sealed class SGC_GetterWill : ShinGetterCardBase
         await CardPileCmd.Add(selected, PileType.Hand);
 
         ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out _);
-        NShinGetterStaticVisuals.TryPlayCreatureActionAnimation(Owner.Creature, "Cast");
+        var rays = NShinGetterSpine.PlayRayCard(this);
 
         if (HasForm(Owner, ShinGetterForm.Getter1))
         {
@@ -56,6 +56,7 @@ public sealed class SGC_GetterWill : ShinGetterCardBase
                 Owner.Creature,
                 this);
         }
+        if (rays != null) await rays.WaitForEnd();
     }
 
     protected override void OnUpgrade()

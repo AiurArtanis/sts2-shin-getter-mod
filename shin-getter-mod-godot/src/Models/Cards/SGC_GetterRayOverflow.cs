@@ -4,6 +4,8 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
+using ShinGetterMod.Audio;
+using ShinGetterMod.Nodes.Combat;
 using ShinGetterMod.Models.Powers;
 
 namespace ShinGetterMod.Models.Cards;
@@ -23,12 +25,16 @@ public sealed class SGC_GetterRayOverflow : ShinGetterCardBase
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
+        if (cardPlay.PlayIndex == 0)
+            ShinGetterVoiceService.TryPlayCardVoiceAtCustomTiming(this, out _);
+        var rays = NShinGetterSpine.PlayRayCard(this);
         await PowerCmd.Apply<SGP_GetterRayOverflow>(
             choiceContext,
             Owner.Creature,
             DynamicVars["SGP_GetterRayOverflow"].BaseValue,
             Owner.Creature,
             this);
+        if (rays != null) await rays.WaitForEnd();
     }
 
     protected override void OnUpgrade()

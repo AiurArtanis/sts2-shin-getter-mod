@@ -2,10 +2,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
@@ -23,6 +25,7 @@ public static partial class NShinGetterStaticVisuals
     private const float FusionTransitionHoldSeconds = 0.2f;
     private const float ShadeAfterimageSpacing = 182f;
     private const float ShinDragonOpenGetAlpha = 0.3f;
+    private const float FormFadeOutSeconds = 0.16f;
 
     public static Task ShowForm(
         Creature creature,
@@ -101,11 +104,17 @@ public static partial class NShinGetterStaticVisuals
         return TryPlayVisibleActionAnimation(getterOneAnimation, trigger, NShinGetterSpriteSequence.EnsureLoaded);
     }
 
-    internal static void DeferProtectedHit(Creature creature)
+    // CreatureCmd records this exact result before Hit, but may await hooks
+    // for other targets before our receipt. The visual may already be idle.
+    private static readonly ConditionalWeakTable<DamageResult, object> NativeHits = new();
+
+    internal static void ReactToDamage(Creature creature, DamageResult result)
     {
+        if (NativeHits.Remove(result))
+            return;
         if (NCombatRoom.Instance?.GetCreatureNode(creature) is { } node
             && TryGetVisibleFormAnimation(node, out var form))
-            NShinGetterSpriteAnimationStateMachine.DeferProtectedHit(form.Sprite, form.EnsureLoaded);
+            NShinGetterSpriteAnimationStateMachine.ReactToDamage(form.Sprite, form.EnsureLoaded);
     }
 
     public static bool TryPlayCreatureActionAnimation(Creature creature, string trigger)
@@ -134,16 +143,17 @@ public static partial class NShinGetterStaticVisuals
             / NShinGetterSpriteSequence.StonerSunshineFramesPerSecond);
         float speedScale = baseDuration / Math.Max(0.1f, sequenceDurationSeconds);
         NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(formAnimation.Sprite, speedScale);
-        if (TryPlayVisibleActionAnimation(
+        if (NShinGetterSpriteAnimationStateMachine.TryPlay(
                 formAnimation.Sprite,
                 "StonerSunshine",
-                formAnimation.EnsureLoaded))
+                formAnimation.EnsureLoaded, nameof(SGC_StonerSunshine)))
         {
             return true;
         }
 
         NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(formAnimation.Sprite, 0.3f);
-        return TryPlayVisibleActionAnimation(formAnimation.Sprite, "Cast", formAnimation.EnsureLoaded);
+        return NShinGetterSpriteAnimationStateMachine.TryPlay(
+            formAnimation.Sprite, "Cast", formAnimation.EnsureLoaded, nameof(SGC_StonerSunshine));
     }
 
     public static async Task PlayCreatureActionAnimationAndWait(
@@ -280,6 +290,23 @@ public static partial class NShinGetterStaticVisuals
             : 0f;
     }
 
+    internal static void QueueFollowupSpeed(ShinGetterCardBase source, float speedScale)
+    {
+        if (NCombatRoom.Instance?.GetCreatureNode(source.Owner.Creature) is { } node
+            && TryGetVisibleFormAnimation(node, out var form))
+            NShinGetterSpriteAnimationStateMachine.QueueFollowupSpeed(form.Sprite, source, speedScale);
+    }
+
+    internal static void ClearFollowupSpeed(ShinGetterCardBase source)
+    {
+        if (NCombatRoom.Instance?.GetCreatureNode(source.Owner.Creature) is not { } node)
+            return;
+
+        // A form switch during damage resolution may have hidden the original sprite.
+        foreach (var form in GetFormAnimations(node))
+            NShinGetterSpriteAnimationStateMachine.ClearFollowupSpeed(form.Sprite, source);
+    }
+
     public static bool QueueNextActionSpeed(Creature creature, float speedScale)
     {
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
@@ -305,10 +332,10 @@ public static partial class NShinGetterStaticVisuals
         float firstHalfSpeedScale,
         float secondHalfSpeedScale,
         Func<Task> onSecondHalf,
+        string cardName,
         float fallbackFirstHalfDuration = 0.56f,
         float? firstHalfDurationOverride = null,
-        Func<Task>? waitBeforeSecondHalf = null,
-        string? cardName = null)
+        Func<Task>? waitBeforeSecondHalf = null)
     {
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
         if (creatureNode == null || !TryGetVisibleFormAnimation(creatureNode, out FormAnimation formAnimation))
@@ -321,8 +348,10 @@ public static partial class NShinGetterStaticVisuals
         }
 
         AnimatedSprite2D sprite = formAnimation.Sprite;
+        int previousVersion = NShinGetterSpriteAnimationStateMachine.ActionVersion(sprite);
         NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(sprite, firstHalfSpeedScale);
-        if (!NShinGetterSpriteAnimationStateMachine.TryPlay(sprite, trigger, formAnimation.EnsureLoaded, cardName))
+        if (!NShinGetterSpriteAnimationStateMachine.TryPlay(sprite, trigger, formAnimation.EnsureLoaded, cardName)
+            || NShinGetterSpriteAnimationStateMachine.ActionVersion(sprite) == previousVersion)
         {
             await Cmd.CustomScaledWait(fallbackFirstHalfDuration, fallbackFirstHalfDuration);
             if (waitBeforeSecondHalf != null)
@@ -331,7 +360,10 @@ public static partial class NShinGetterStaticVisuals
             return;
         }
 
+        int version = NShinGetterSpriteAnimationStateMachine.ActionVersion(sprite);
         StringName animation = sprite.Animation;
+        bool OwnsPhase() => GodotObject.IsInstanceValid(sprite) && sprite.Animation == animation
+            && NShinGetterSpriteAnimationStateMachine.ActionVersion(sprite) == version;
         SpriteFrames? frames = sprite.SpriteFrames;
         int frameCount = frames?.GetFrameCount(animation) ?? 0;
         double framesPerSecond = frames?.GetAnimationSpeed(animation) ?? 0d;
@@ -344,9 +376,7 @@ public static partial class NShinGetterStaticVisuals
                 : fallbackFirstHalfDuration);
 
         await Cmd.CustomScaledWait(firstHalfDuration, firstHalfDuration);
-        if (GodotObject.IsInstanceValid(sprite)
-            && sprite.Animation == animation
-            && frameCount > 1)
+        if (OwnsPhase() && frameCount > 1)
         {
             sprite.Frame = Math.Max(sprite.Frame, Math.Min(secondHalfFrame, frameCount - 1));
             if (waitBeforeSecondHalf != null)
@@ -360,9 +390,7 @@ public static partial class NShinGetterStaticVisuals
         }
         finally
         {
-            if (GodotObject.IsInstanceValid(sprite)
-                && sprite.Animation == animation
-                && frameCount > 1)
+            if (OwnsPhase() && frameCount > 1)
             {
                 sprite.Frame = Math.Max(sprite.Frame, Math.Min(secondHalfFrame, frameCount - 1));
                 sprite.SpeedScale = Math.Max(0.05f, secondHalfSpeedScale);
@@ -420,7 +448,10 @@ public static partial class NShinGetterStaticVisuals
             && from.Sprite.Name != "ShinDragon"
             && NShinGetterSpine.Prepare(from.Sprite, "evolve_dragon") != null)
         {
-            NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(from.Sprite, 2.4f / 0.82f);
+            // Instant skips the card and PowerCmd waits, not the form tween.
+            // Fit the authored rise into the remaining outgoing clock in that mode.
+            float evolutionSeconds = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant ? FormFadeOutSeconds : 0.82f;
+            NShinGetterSpriteAnimationStateMachine.QueueNextActionSpeed(from.Sprite, 2.4f / evolutionSeconds);
             evolving = TryPlayCardAction(creature, "Cast", "SGC_ShinForm")
                 && from.Sprite.Animation == "evolve_dragon";
         }
@@ -713,10 +744,21 @@ public static partial class NShinGetterStaticVisuals
 
     private static bool TryPlayVisibleFormActionAnimation(NCreature creatureNode, string trigger)
     {
+        var entry = trigger == "Hit"
+            ? CombatManager.Instance.History.Entries.LastOrDefault() as DamageReceivedEntry
+            : null;
         foreach (var formAnimation in GetFormAnimations(creatureNode))
         {
-            if (TryPlayVisibleActionAnimation(formAnimation.Sprite, trigger, formAnimation.EnsureLoaded))
-                return true;
+            var sprite = formAnimation.Sprite;
+            if (!TryPlayVisibleActionAnimation(sprite, trigger, formAnimation.EnsureLoaded))
+                continue;
+
+            // Protected actions also return true without starting the hit clock.
+            if (entry != null && entry.Receiver == creatureNode.Entity
+                && entry.Result.Receiver == creatureNode.Entity && entry.Result.UnblockedDamage > 0
+                && sprite.Animation == NShinGetterSpriteSequence.BlockAnimationName && sprite.IsPlaying())
+                NativeHits.GetOrCreateValue(entry.Result);
+            return true;
         }
 
         return false;
