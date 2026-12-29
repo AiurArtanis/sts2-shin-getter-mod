@@ -281,6 +281,23 @@ public static partial class NShinGetterStaticVisuals
             : 0f;
     }
 
+    internal static void QueueFollowupSpeed(ShinGetterCardBase source, float speedScale)
+    {
+        if (NCombatRoom.Instance?.GetCreatureNode(source.Owner.Creature) is { } node
+            && TryGetVisibleFormAnimation(node, out var form))
+            NShinGetterSpriteAnimationStateMachine.QueueFollowupSpeed(form.Sprite, source, speedScale);
+    }
+
+    internal static void ClearFollowupSpeed(ShinGetterCardBase source)
+    {
+        if (NCombatRoom.Instance?.GetCreatureNode(source.Owner.Creature) is not { } node)
+            return;
+
+        // A form switch during damage resolution may have hidden the original sprite.
+        foreach (var form in GetFormAnimations(node))
+            NShinGetterSpriteAnimationStateMachine.ClearFollowupSpeed(form.Sprite, source);
+    }
+
     public static bool QueueNextActionSpeed(Creature creature, float speedScale)
     {
         var creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
