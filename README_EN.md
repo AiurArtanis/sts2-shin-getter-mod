@@ -8,17 +8,17 @@
 
 Shin Getter crosses space and time to climb the Spire. Shift between Shin Getter 1's explosive offense, Shin Getter 2's high-speed tactics, and Shin Getter 3's iron defense; then awaken Shin Getter Dragon and let the Getter Rays consume the tower. This is a gameplay character mod built around transformations, deckbuilding, and presentation, not a simple reskin.
 
-> Shin Getter Mod `v1.4.1` · Slay the Spire 2 stable `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
+> Shin Getter Mod `v1.5.0` · Slay the Spire 2 stable `0.111.1` · Godot `4.5.1 Mono` · .NET `9` · 简体中文 / English / 日本語
 
-[Stable download](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [Previous releases](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
+[Latest release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest) · [Previous releases](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases) · [GitHub Issues](https://github.com/AiurArtanis/sts2-shin-getter-mod/issues)
 
 ## Versions and downloads
 
-- Game stable `0.111.1`: [Latest stable release (download the ZIP under Assets)](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest).
-- Game `0.114.0 Beta`: [114 Beta ZIP](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.4.0/shin-getter-mod-v1.4.0-beta.114.zip). Do not mix files from the two packages.
+- Stable `0.111.1`: choose the ZIP without `beta` in the filename.
+- Beta `0.115.0`: choose the ZIP ending in `-beta.115.zip`.
+- When switching versions, replace `ShinGetterMod.dll`, `ShinGetterMod.pck`, `ShinGetterMod.json`, and `mod_image.png` together, then restart the game.
 - Game stable `0.109`: [previous stable v1.3.0 package](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0.zip).
 - Game `0.111 Beta`: [previous v1.3.0 package for 111 Beta](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/download/mod-v1.3.0/shin-getter-mod-v1.3.0-beta.111.zip).
-- When switching game versions, replace the DLL, PCK, JSON, and `mod_image.png` together, then restart the game. Do not mix files from different packages.
 - Known external compatibility issue: old `BaseLib 3.3.7` fails its `CardPileCmd.Add` transpiler on 0.111 Beta and can freeze manual card play. Update BaseLib, or disable BaseLib and dependent mods in the Beta environment.
 
 ## ⚡ Combat at a glance
@@ -39,7 +39,7 @@ Ki supports several high-impact effects. Evolution and Radiation create addition
 
 ## 📦 What's included
 
-Version `v1.4.1` includes:
+Version `v1.5.0` includes:
 
 - **82 cards** (including event and generated cards) spanning four forms and several core mechanics
 - **16 relics**, **7 potions**, and **2 enchantments**
@@ -53,6 +53,32 @@ In a standard single-player Shin Getter run, complete the shared first meeting, 
 
 These stories do not replace the original event's combat, rewards or scoring. The `sgd` console command inspects and constructs bond progress; changing progress is a debugging operation.
 
+## v1.5.0
+
+For game version 0.111.1 (stable).
+
+### Gameplay
+
+- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
+
+### Bug Fixes
+
+- Fixed a bug where a multi-hit attack could trigger a no-damage voice line even when you lost HP.
+- Fixed repeated voice lines when an enemy summons several allies in one move or you defeat several enemies at once.
+- Smoothed out follow-up attacks when Shin Getter 3 uses Getter Missile and fixed a brief screen blackout at launch.
+
+### Presentation and Balance
+
+- Reworked the animations and the Shin Getter 3 model.
+- Redesigned the animated character select background. Desperation now plays a voice line that matches your current form.
+- Stoner Sunshine now aims at the center of a lone enemy or the middle of a group. When caught between two claws, it aims at the one you face.
+- Poseidon Thunder: Base damage reduced from 8 to 7. Shin Getter 3 gains Block equal to the total damage dealt by this attack.
+- Liger Assault now hits random enemies for 10 damage per hit, down from 12. Gain 2 Ki for each enemy killed, including summons.
+- Fighting Spirit counters no longer trigger Wane's bonus damage or add stacks of Wane.
+- Super Spirit+ now creates Spirit+ instead of Spirit each turn.
+- Open Get now evades attacks only during the enemy turn.
+
 ## v1.4.1
 
 Targets game version 0.111.1 (stable).
@@ -61,8 +87,6 @@ Targets game version 0.111.1 (stable).
 
 - Cards gained in the fourth wave of Event Invasions now appear on screen before flying into your deck. If a relic upgrades a card, the preview shows the upgraded version.
 - When a cheat command succeeds, the console closes for the player who entered it before the transformation begins.
-
-**Coming in v1.5.0:** Revamped animations and combat choreography.
 
 ## v1.4.0
 
@@ -149,25 +173,18 @@ For 0.111 Beta, use the separate v1.2.1-beta.111 build. Do not mix stable and Be
 
 ## 🚀 Quick start
 
-### Install the release
+### Manual installation
 
-1. Download `shin-getter-mod-v1.2.2.zip` from the [v1.2.2 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.2.2), then extract `ShinGetterMod.pck`, `ShinGetterMod.dll`, `ShinGetterMod.json`, and `mod_image.png`.
+1. Under Assets on the [latest release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/latest), download the ZIP for your game version and extract the four files listed above.
 2. Create a `ShinGetterMod` folder inside the game's mod-loading directory and place all four files together.
 3. Launch the game, open **Settings → Mod Settings**, and enable “真盖塔模组” (Shin Getter Mod) under **Installed Mods**.
 4. Accept the load prompt, fully quit, and relaunch the game. Start a new run and select **Shin Getter**.
-
-### Install the 0.111 Beta build
-
-1. Confirm that the game is on **Slay the Spire 2 0.111 Beta**.
-2. Download `shin-getter-mod-v1.2.2.111-beta.zip` from the [v1.2.2 Release](https://github.com/AiurArtanis/sts2-shin-getter-mod/releases/tag/mod-v1.2.2).
-3. Replace all four files in the same `ShinGetterMod` directory. Do not combine a stable-build DLL with a Beta PCK, or vice versa.
-4. Fully quit and relaunch the game, enable the mod, and start a new run.
 
 On a first run, follow the highlighted form-specific cards to establish a rhythm, then branch into one of the routes above.
 
 ### Steam Workshop
 
-Once the Workshop edition is available, enable it as follows:
+Subscribe to the Workshop item that matches your game version:
 
 1. After subscribing, launch the game. From the main menu, open **Settings** and select **Mod Settings**.
 2. Under **Installed Mods**, find “真盖塔模组” (Shin Getter Mod) and tick its enable box.
