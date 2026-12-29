@@ -539,6 +539,10 @@ public abstract class ShinGetterCardBase : CardModel
         if (Pile?.Type != PileType.Hand || CombatState == null)
             return false;
 
+        // Only these cards reward an existing Dragon form; Shin Form grants it.
+        if (this is SGC_DrillMissile or SGC_TripleCyclone or SGC_ShiningSpark)
+            return Owner.Creature.HasPower<SGP_ShinForm>();
+
         return GetGlowFormsForCard().Any(form => HasForm(Owner, form));
     }
 
