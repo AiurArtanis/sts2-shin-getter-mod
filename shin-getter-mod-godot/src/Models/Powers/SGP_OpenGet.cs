@@ -145,7 +145,8 @@ public sealed class SGP_OpenGet : PowerModel
     {
         // Qualification must happen only after every additive, multiplicative, and cap hook.
         // The Hook.ModifyDamage postfix performs the actual avoidance using that final amount.
-        GetInternalData<Data>().WillAvoidCurrentHit = false;
+        if (!ShinGetterOpenGetIntentPatch.IsCalculatingIntentDamage)
+            GetInternalData<Data>().WillAvoidCurrentHit = false;
         return 1m;
     }
 
