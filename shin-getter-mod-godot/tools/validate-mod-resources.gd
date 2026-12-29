@@ -181,6 +181,7 @@ const REQUIRED_RESOURCES := {
 	"res://images/atlases/relic_outline_atlas.sprites/s_g_r_beacon_prism.tres": false,
 	"res://images/atlases/relic_outline_atlas.sprites/s_g_r_mycelial_silencer.tres": false,
 	"res://images/relics/s_g_r_yummy_cookie.png": false,
+	"res://images/relics/s_g_r_mycelial_silencer.png": false,
 	"res://images/atlases/potion_atlas.sprites/s_g_r_transform_potion.tres": false,
 	"res://images/atlases/potion_atlas.sprites/s_g_r_kusuha_juice.tres": false,
 	"res://images/atlases/potion_atlas.sprites/s_g_r_getter_cold_brew.tres": false,
