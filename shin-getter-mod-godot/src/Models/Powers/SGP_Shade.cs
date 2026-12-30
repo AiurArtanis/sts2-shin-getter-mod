@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using ShinGetterMod.Nodes.Combat;
+using ShinGetterMod.Patches;
 
 namespace ShinGetterMod.Models.Powers;
 
@@ -65,6 +66,10 @@ public sealed class SGP_Shade : PowerModel
 
         if (ShouldDeferToOpenGet(target, amount, props, dealer))
             return 1m;
+
+        // An intent samples the first hit, even during a live attack. Never advance its counter.
+        if (ShinGetterOpenGetIntentPatch.IsCalculatingIntentDamage)
+            return ShinGetterOpenGetIntentPatch.IsShadeTarget(Owner) ? 1m : 0.5m;
 
         var data = GetInternalData<Data>();
         if (data.ActiveAttack?.Attacker == dealer && data.HitCount > 1)

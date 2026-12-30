@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
@@ -27,17 +28,26 @@ internal static class ShinGetterOpenGetIntentPatch
     [ThreadStatic]
     private static int _intentDamageCalculationDepth;
 
+    [ThreadStatic]
+    private static Creature? _shadeTarget;
+
     internal static bool IsCalculatingIntentDamage => _intentDamageCalculationDepth > 0;
+    internal static bool IsShadeTarget(Creature target) => ReferenceEquals(target, _shadeTarget);
 
     [HarmonyPrefix]
-    private static void Prefix()
+    private static void Prefix(AttackIntent __instance, IEnumerable<Creature> targets, Creature owner, out Creature? __state)
     {
+        __state = _shadeTarget;
         _intentDamageCalculationDepth++;
+        _shadeTarget = __instance is MultiAttackIntent multi
+            ? ShinGetterMultiAttackIntentPatch.GetShadeTarget(multi, targets, owner)
+            : null;
     }
 
     [HarmonyFinalizer]
-    private static Exception? Finalizer(Exception? __exception)
+    private static Exception? Finalizer(Exception? __exception, Creature? __state)
     {
+        _shadeTarget = __state;
         _intentDamageCalculationDepth = Math.Max(0, _intentDamageCalculationDepth - 1);
         return __exception;
     }
@@ -74,7 +84,7 @@ internal static class ShinGetterOpenGetIntentPatch
         replacement.Add(
             "Repeat",
             intent is MultiAttackIntent multiAttack
-                ? ShinGetterMultiAttackIntentPatch.GetAdjustedRepeats(multiAttack, owner)
+                ? ShinGetterMultiAttackIntentPatch.GetDisplayedRepeats(multiAttack, targetArray, owner)
                 : 1);
         result = replacement;
     }
@@ -121,9 +131,17 @@ internal static class ShinGetterOpenGetIntentPatch
         Creature[] targets,
         Creature owner)
     {
-        int totalDamage = CalculateIntentDamage(() => intent.GetTotalDamage(targets, owner));
-        return targets.Any(target =>
-            target.GetPower<SGP_OpenGet>()?.WouldAvoidIntent(totalDamage) == true);
+        var openGet = LocalContext.GetMe(targets)?.GetPower<SGP_OpenGet>();
+        if (openGet == null)
+            return false;
+
+        // Open Get tests the whole attack before Shade suppresses its later hits.
+        int totalDamage = intent is MultiAttackIntent multi
+            && ShinGetterMultiAttackIntentPatch.GetShadeTarget(multi, targets, owner) != null
+            ? CalculateIntentDamage(() => intent.GetSingleDamage(targets, owner))
+                * ShinGetterMultiAttackIntentPatch.GetAdjustedRepeats(multi, owner)
+            : CalculateIntentDamage(() => intent.GetTotalDamage(targets, owner));
+        return openGet.WouldAvoidIntent(totalDamage);
     }
 
     internal static HoverTip CreateAvoidanceHoverTip() => new(
