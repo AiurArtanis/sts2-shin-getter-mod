@@ -7,7 +7,7 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [h2]v1.5.0 · What's New[/h2]
 [b]Gameplay[/b]
 [list]
-[*]Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+[*]Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 [*]Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 [/list]
 
@@ -16,11 +16,15 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [*]Fixed a bug where a multi-hit attack could trigger a no-damage voice line even when you lost HP.
 [*]Fixed repeated voice lines when an enemy summons several allies in one move or you defeat several enemies at once.
 [*]Smoothed out follow-up attacks when Shin Getter 3 uses Getter Missile and fixed a brief screen blackout at launch.
+[*]Restored the missing large image for Mycelial Silencer.
+[*]Fixed hand highlights for Drill Missile, Triple Cyclone and Shining Spark in Shin Getter Dragon form.
+[*]Corrected the damage shown in enemy multi-hit intents while Shade is active.
 [/list]
 
 [b]Presentation and Balance[/b]
 [list]
 [*]Reworked the animations and the Shin Getter 3 model.
+[*]Cards other than Attacks, Skills and Powers now use the casting animation.
 [*]Redesigned the animated character select background. Desperation now plays a voice line that matches your current form.
 [*]Stoner Sunshine now aims at the center of a lone enemy or the middle of a group. When caught between two claws, it aims at the one you face.
 [*]Poseidon Thunder: Base damage reduced from 8 to 7. Shin Getter 3 gains Block equal to the total damage dealt by this attack.
@@ -53,4 +57,4 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [*][b]Battle presentation:[/b] Form animations, attack effects, and character voices bring Getter's combat style to life. Chunibyo Config offers selectable BGM, including “Fragment of the Emperor”.
 [/list]
 
-Includes 82 cards (including event and generated cards), 16 relics, 7 potions, and 2 enchantments. Available in Simplified Chinese, English, and Japanese.
+Includes 83 cards (including event and generated cards), 16 relics, 7 potions, and 2 enchantments. Available in Simplified Chinese, English, and Japanese.

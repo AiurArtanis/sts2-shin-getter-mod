@@ -41,7 +41,7 @@ Ki supports several high-impact effects. Evolution and Radiation create addition
 
 Version `v1.5.0` includes:
 
-- **82 cards** (including event and generated cards) spanning four forms and several core mechanics
+- **83 cards** (including event and generated cards) spanning four forms and several core mechanics
 - **16 relics**, **7 potions**, and **2 enchantments**
 - **Event Invasions**, **1 exclusive event**, and dedicated Ancient dialogue; the fourth wave adds 20 Shin Getter routes across 15 base-game events
 - Simplified Chinese, English, and Japanese localization
@@ -59,7 +59,7 @@ For game version 0.111.1 (stable).
 
 ### Gameplay
 
-- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 - Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 
 ### Bug Fixes
@@ -67,10 +67,14 @@ For game version 0.111.1 (stable).
 - Fixed a bug where a multi-hit attack could trigger a no-damage voice line even when you lost HP.
 - Fixed repeated voice lines when an enemy summons several allies in one move or you defeat several enemies at once.
 - Smoothed out follow-up attacks when Shin Getter 3 uses Getter Missile and fixed a brief screen blackout at launch.
+- Restored the missing large image for Mycelial Silencer.
+- Fixed hand highlights for Drill Missile, Triple Cyclone and Shining Spark in Shin Getter Dragon form.
+- Corrected the damage shown in enemy multi-hit intents while Shade is active.
 
 ### Presentation and Balance
 
 - Reworked the animations and the Shin Getter 3 model.
+- Cards other than Attacks, Skills and Powers now use the casting animation.
 - Redesigned the animated character select background. Desperation now plays a voice line that matches your current form.
 - Stoner Sunshine now aims at the center of a lone enemy or the middle of a group. When caught between two claws, it aims at the one you face.
 - Poseidon Thunder: Base damage reduced from 8 to 7. Shin Getter 3 gains Block equal to the total damage dealt by this attack.
