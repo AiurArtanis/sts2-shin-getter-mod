@@ -65,8 +65,9 @@ assert "base(1, CardType.Power, TargetType.Self)" in iron
 assert "CardKeyword.Ethereal" in iron and "RemoveKeyword" not in iron
 assert iron.index("Apply<SGP_Evolution>(choiceContext, Owner.Creature") < iron.index("CombatState.Creatures") < iron.index("Apply<SGP_Seal>(choiceContext, creature")
 assert "creature.IsAlive" in iron
+assert "{SGP_Seal:diff()} turns." in table("eng", "cards")["S_G_C_ANTI_EVOLUTION.description"]
 for power in ("SGP_Evolution", "SGP_Seal"):
-    assert f"new PowerVar<{power}>(1m)" in iron
+    assert f"new PowerVar<{power}>(2m)" in iron
     assert f'DynamicVars["{power}"].UpgradeValueBy(1m)' in iron
     assert f'DynamicVars["{power}"].BaseValue' in iron
 

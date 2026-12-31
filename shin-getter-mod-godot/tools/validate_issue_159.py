@@ -135,10 +135,10 @@ SPECIAL_CARD_GROUPS = {
     ),
     "DashV2": (
         "SGC_GetterRush", "SGC_Acceleration",
-        "SGC_GetterFlash", "SGC_PetalBreakthrough",
+        "SGC_GetterFlash", "SGC_PetalBreakthrough", "SGC_LigerAssault",
     ),
     "DrillAttack": (
-        "SGC_TornadoDrill", "SGC_SpiralDrill", "SGC_LigerAssault",
+        "SGC_TornadoDrill", "SGC_SpiralDrill",
         "SGC_GetterClaw", "SGC_HurricaneStrike",
     ),
     "ShiningSpark": ("SGC_ShiningSpark",),

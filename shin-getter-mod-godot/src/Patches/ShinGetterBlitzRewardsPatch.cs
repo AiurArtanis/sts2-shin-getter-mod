@@ -6,6 +6,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Rooms;
@@ -35,9 +36,62 @@ internal static class ShinGetterBlitzRewardsPatch
         if (!IsEligible(player) || __result.Count != 6)
             return;
 
-        var options = ShinGetterBlitzEntry.Options(player).ToList();
+        var options = ShinGetterBlitzEntry.Options(player, ForRoom(player, "potions")).ToList();
         if (options.Count > 0)
             __result.Add(options[ForRoom(player, "merchant").NextInt(options.Count)]);
+    }
+
+    // A temporarily targetless gift keeps Available so a later purchase can restore it.
+    // Native input still reaches PurchaseLocalEntry and would send even without stock.
+    [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.PurchaseLocalEntry))]
+    [HarmonyPrefix]
+    private static bool CheckLocalGift(MerchantEntry entry, ref Task<bool> __result)
+    {
+        if (entry is not ShinGetterBlitzEntry { Id: not null, IsWaitingForTarget: true })
+            return true;
+
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    // Recheck on each peer after the vote await, before the unsupported out-of-stock dialogue.
+    // Actual Used/Disabled entries and other purchases retain the original native checks.
+    [HarmonyPatch(typeof(MerchantEntry), nameof(MerchantEntry.OnTryPurchaseUnsynchronized),
+        new[] { typeof(MerchantInventory), typeof(bool) })]
+    [HarmonyPrefix]
+    private static bool CheckSyncedGift(MerchantEntry __instance, MerchantInventory? inventory, ref Task<bool> __result)
+    {
+        if (__instance is not ShinGetterBlitzEntry { IsWaitingForTarget: true } gift
+            || inventory?.BlitzEntries.Contains(gift) != true)
+            return true;
+
+        __result = Task.FromResult(false);
+        return false;
+    }
+
+    // Native UpdateEntries spends a choice for every Blitz purchase before refreshing the UI.
+    // Keep the synchronized purchase, history and completion subscribers, but skip that debit.
+    [HarmonyPatch(typeof(MerchantInventory), "UpdateEntries")]
+    [HarmonyPrefix]
+    private static bool RefreshGift(MerchantInventory __instance, MerchantEntry boughtEntry)
+    {
+        if (boughtEntry is not ShinGetterBlitzEntry)
+        {
+            // The last normal purchase would disable every remaining slot, including the gift.
+            // TwoMoreChoices has already credited its bonus before this callback.
+            if (boughtEntry is not BlitzMerchantEntry || __instance.BlitzChoicesRemaining != 1
+                || !__instance.BlitzEntries.Any(e => e is ShinGetterBlitzEntry && e.IsStocked))
+                return true;
+
+            __instance.BlitzChoicesRemaining--;
+            foreach (var slot in __instance.BlitzEntries)
+                if (slot is not ShinGetterBlitzEntry && slot.IsStocked)
+                    slot.SetDisabled();
+        }
+
+        foreach (var entry in __instance.AllEntries)
+            entry.OnMerchantInventoryUpdated();
+        return false;
     }
 
     [HarmonyPatch(typeof(MerchantInventory), nameof(MerchantInventory.CreateForBlitzMerchant))]

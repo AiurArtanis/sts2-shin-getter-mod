@@ -100,6 +100,54 @@ def check_blitz():
         r"CardRarity\.Event|: ShinGetterEventCardBase", source("Models/Cards/" + name))}
     offers = re.findall(r"yield return Card<(SGC_\w+)>", first)
     assert len(offers) == 8 and set(offers) == direct, (offers, direct)
+    for card in direct:
+        if f"!HasCard<{card}>(owner)" in invasions:
+            assert f"!player.Deck.Cards.Any(card => card is {card})" in first
+            assert f"Card<{card}>(player, unique: true)" in first
+    invasions += source("Events/ShinGetterEventInvasionService")
+    relics = re.findall(r"yield return Relic<(SGR_\w+)>", entry)
+    assert len(relics) == 7 and set(relics) == set(re.findall(r"RelicCmd.Obtain<(SGR_\w+)>", invasions))
+    assert "InvasionRelics(player)" in first and entry.count("player.GetRelic<T>() != null") == 2
+    bottles = re.findall(r"ModelDb.Potion<(SGR_\w+)>", entry)
+    delivered = re.findall(r"(?:OfferPotion|ModelDb.Potion)<(SGR_\w+)>", invasions)
+    assert len(bottles) == 5 and set(bottles) == set(delivered), (bottles, delivered)
+    assert 'ForRoom(player, "potions")' in patch and "Potions(player, potionRng)" in first
+    assert entry.count("eligible[rng.NextInt(eligible.Length)].ToMutable()") == 2
+    for guard in ("Hook.ShouldProcurePotion", "RewardsCmd.OfferCustom", "if (_claiming || !IsStocked)",
+                  "Player.PotionSlots.Any(p => ReferenceEquals(p, current))", "pending.RemoveAll(",
+                  "return pending.Count == 0", "public override void OnSkipped() { }"):
+        assert guard in entry, guard
+    assert "boughtEntry is not ShinGetterBlitzEntry" in patch and "entry.OnMerchantInventoryUpdated()" in patch
+    assert "slot is not ShinGetterBlitzEntry && slot.IsStocked" in patch
+    assert patch.count("BlitzChoicesRemaining--") == 1 and "BlitzChoicesRemaining != 1" in patch
+    assert "e is ShinGetterBlitzEntry && e.IsStocked" in patch
+    # The last normal debit checks stock BEFORE inventory refresh. Only a duplicate
+    # relic is permanent while choices remain. Deck targets can come back.
+    assert "IsStocked => base.IsStocked && (_hasTarget?.Invoke() ?? true)" in entry
+    refresh = entry.split("protected override void UpdateEntry()", 1)[1].split("private bool _claiming", 1)[0]
+    assert "MerchantEntryType == BlitzMerchantEntryType.Relic && IsWaitingForTarget" in refresh
+    assert "IsWaitingForTarget => base.IsStocked && !IsStocked;" in entry
+    # BFLEX-21: reject only an Available gift with a temporarily missing target.
+    # Before sending the purchase and again after native synchronization, never in dialogue.
+    guards = patch.split("nameof(MerchantSynchronizer.PurchaseLocalEntry)", 1)[1].split("private static bool RefreshGift", 1)[0]
+    local, synced = guards.split("nameof(MerchantEntry.OnTryPurchaseUnsynchronized)")
+    assert "Id: not null" in local and "inventory?.BlitzEntries.Contains(gift) != true" in synced
+    for guard in (local, synced):
+        assert "is not ShinGetterBlitzEntry {" in guard and "IsWaitingForTarget: true" in guard
+        assert "return true;" in guard and "__result = Task.FromResult(false);" in guard
+        assert "return false;" in guard and "SetDisabled(" not in guard and "SetUsed(" not in guard
+    assert "SetDisabled();" in refresh and "SetUsed" not in entry
+    assert "() => player.GetRelic<T>() == null" in entry
+    assert "hasTarget: () => GetterUpgrades(player).Any()" in second
+    assert "enchantment.Id, HasTarget" in entry and "filter(card) && enchantment.CanEnchant(card)" in entry
+    assert "Card<SGC_ShinForm>(player, unique: true)" in third
+    assert "!unique || !player.Deck.Cards.Any(card => card is T)" in entry
+    potion = entry.split("ShinGetterBlitzEntry? Potions(", 1)[1].split("private sealed class GiftPotion", 1)[0]
+    assert "hasTarget" not in potion and "HasOpenPotionSlots" not in potion
+    assert "pending.Count switch" in potion
+    for count, key in (("0", "potions_claimed"), ("1", "remaining_potion"), ("_", "potions")):
+        assert f'{count} => "SHIN_GETTER_BLITZ.{key}"' in potion
+    assert patch.index("e is ShinGetterBlitzEntry && e.IsStocked") < patch.index("BlitzChoicesRemaining--")
     assert "SGC_InsectVirus" not in entry and "SGC_BrokenDrill" not in entry
     assert second.count("yield return") == 6
     for name in ("SGC_AntiEvolution", "SGC_BackupPlan"):
@@ -111,10 +159,14 @@ def check_blitz():
     assert "cancelable: true" in entry and "return applied;" in source("Models/Events/SGE_GetterMandala")
     assert "RelicCmd.Replace(furnace, SGR_EmperorsFragment.CreateFrom(furnace))" in entry
     permit = source("Models/Relics/SGR_GoodCitizenCard")
+    assert permit.index("itemPurchased is ShinGetterBlitzEntry") < permit.index("FreePurchaseActIndices.Add(")
     assert "IsAllowedInternal" not in permit and "entry is BlitzMerchantEntry" in permit
     assert permit.count("inventory.BlitzChoicesRemaining++") == 1
     assert permit.index("AfterItemPurchased") < permit.index("inventory.BlitzEntries.Contains(blitz)") < permit.index("FreePurchaseActIndices.Add(")
     visuals = source("Patches/ShinGetterBlitzShopVisualPatch")
+    for guard in ("BlitzChoicesRemaining: 0", "inventory.BlitzEntries[6].IsStocked", "UpdateBlitzSelectionText",
+                  "NBlitzMerchantButton.CompleteShop", "NMerchantDialogue.ShowForBlitzFinished"):
+        assert guard in visuals
     assert "NMerchantInventory.Initialize" in visuals and "Instantiate<NBlitzMerchantSlot>" in visuals
     assert "NBlitzMerchantButton.Setup" in visuals and "Array.Resize(ref ___TokenSlots, 7)" in visuals
     assert visuals.count("if (!HasExtraSlot(inventory)") == 2
@@ -136,8 +188,12 @@ def check_blitz():
     assert "permit.FundedBlitzShop(" in source("Nodes/Screens/Shops/ShinGetterMerchantVisuals")
     for lang in ("zhs", "eng", "jpn"):
         merchant = localized(lang, "merchant_room")
-        for key in ("title", "add_card", "open_available", "open_used", "purchase_used"):
+        for key in ("title", "add_card", "open_available", "open_used", "purchase_used",
+                    "relic", "potions", "remaining_potion", "potions_claimed", "gift_only", "no_target"):
             assert merchant["SHIN_GETTER_BLITZ." + key]
+        assert len({merchant["SHIN_GETTER_BLITZ." + key] for key in
+                    ("potions", "remaining_potion", "potions_claimed")}) == 3
+        assert "{Relic}" in merchant["SHIN_GETTER_BLITZ.relic"]
         assert "{Card}" in merchant["SHIN_GETTER_BLITZ.add_card"]
         for key in ("PRIMAL_GETTER", "FIRST_EVOLUTION", "GUARDIAN_GOD", "SOLAR_BATTLESHIP"):
             assert localized(lang, "events")[f"S_G_E_GETTER_MANDALA.pages.INITIAL.options.{key}.description"]
@@ -147,4 +203,4 @@ if __name__ == "__main__":
     check_cards()
     print("B1.5.0 card/power static contracts passed (3 languages)")
     check_blitz()
-    print("issue#315 Blitz static contracts passed (8/6/2 options, chest, certificate, slots)")
+    print("issue#315 Blitz static contracts passed (16/6/2 max, potions, free gift, chest, certificate, slots)")

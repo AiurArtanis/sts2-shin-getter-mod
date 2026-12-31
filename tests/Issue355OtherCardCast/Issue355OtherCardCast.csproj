@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Production>../../shin-getter-mod-godot/src</Production>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Production)/Patches/ShinGetterCardPlayVoicePatch.cs" Link="Production/CardStart.cs" />
+    <Compile Include="$(Production)/Nodes/Combat/NShinGetterSpriteAnimationStateMachine.cs" Link="Production/Animation.cs" />
+  </ItemGroup>
+</Project>

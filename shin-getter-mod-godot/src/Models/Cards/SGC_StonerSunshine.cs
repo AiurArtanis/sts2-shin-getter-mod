@@ -91,7 +91,7 @@ public sealed class SGC_StonerSunshine : ShinGetterCardBase
         }
         else
         {
-            NShinGetterStaticVisuals.TryPlayCreatureActionAnimation(Owner.Creature, "Cast");
+            NShinGetterStaticVisuals.TryPlayCardAction(Owner.Creature, "Cast", nameof(SGC_StonerSunshine));
 
             attackCommand = await DamageCmd.Attack(DynamicVars.CalculatedDamage).FromCard(this, cardPlay)
                 .TargetingAllOpponents(combatState)
