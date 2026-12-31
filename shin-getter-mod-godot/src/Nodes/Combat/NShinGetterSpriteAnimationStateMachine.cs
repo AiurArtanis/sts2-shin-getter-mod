@@ -3,12 +3,15 @@ using System;
 using System.Runtime.CompilerServices;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
+using ShinGetterMod.Models.Cards;
 
 namespace ShinGetterMod.Nodes.Combat;
 
 internal static class NShinGetterSpriteAnimationStateMachine
 {
     private static readonly ConditionalWeakTable<AnimatedSprite2D, State> States = new();
+
+    internal static int ActionVersion(AnimatedSprite2D sprite) => States.GetOrCreateValue(sprite).ActionVersion;
 
     public static bool TryPlay(AnimatedSprite2D sprite, string trigger) =>
         TryPlay(sprite, trigger, NShinGetterSpriteSequence.EnsureLoaded);
@@ -43,6 +46,15 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return false;
 
         State state = States.GetOrCreateValue(sprite);
+        // Idle can precede the next hit. A new card cannot inherit that hit's speed.
+        float actionSpeed = state.NextActionSpeedScale;
+        if (state.FollowupSource != null)
+        {
+            if (cardName == null && trigger == "Attack")
+                actionSpeed = state.FollowupSpeed;
+            if (cardName != null || trigger is "Attack" or "Dead" or "Death")
+                state.FollowupSource = null;
+        }
         if ((cardName == null && state.CardClip && sprite.IsPlaying()
                 && sprite.Animation == state.ActiveOneShotAnimation
                 && trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit")
@@ -82,6 +94,8 @@ internal static class NShinGetterSpriteAnimationStateMachine
             return true;
         }
 
+        // A protected no-op also returns true. Only a real start owns later phase updates.
+        state.ActionVersion++;
         state.ActiveOneShotAnimation = animationName;
         sprite.SpeedScale = clip switch
         {
@@ -94,7 +108,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
             "grapple" => 0.8f / 0.45f,
             "drill_missile" => sprite.Name == "ShinDragon" ? 0.76f / 0.5f : 1.1167f / 0.5f,
             "shoulder_missile" => 1.0833f / 0.5f,
-            _ => state.NextActionSpeedScale
+            _ => actionSpeed
         };
         state.NextActionSpeedScale = 1f;
         sprite.Play(animationName);
@@ -137,9 +151,23 @@ internal static class NShinGetterSpriteAnimationStateMachine
         return sprite.Frame == 0 && sprite.FrameProgress == 0f;
     }
 
+    internal static void QueueFollowupSpeed(AnimatedSprite2D sprite, ShinGetterCardBase source, float speedScale)
+    {
+        State state = States.GetOrCreateValue(sprite);
+        state.FollowupSource = source;
+        state.FollowupSpeed = speedScale;
+    }
+
+    internal static void ClearFollowupSpeed(AnimatedSprite2D sprite, ShinGetterCardBase source)
+    {
+        if (States.TryGetValue(sprite, out var state) && ReferenceEquals(state.FollowupSource, source))
+            state.FollowupSource = null;
+    }
+
     public static void QueueNextActionSpeed(AnimatedSprite2D sprite, float speedScale)
     {
         State state = States.GetOrCreateValue(sprite);
+        state.FollowupSource = null;
         state.NextActionSpeedScale = Math.Max(0.05f, speedScale);
     }
 
@@ -188,6 +216,7 @@ internal static class NShinGetterSpriteAnimationStateMachine
         // The next card owns a fresh track. Only an explicitly controlled
         // sequence can outlive this boundary, not an earlier Dragon attack.
         if (newCard && !manual) return false;
+        if (manual && trigger == "StonerSunshine") return true;
         return (sprite.IsPlaying() || manual)
             && (trigger is "Attack" or "HeavyAttack" or "Cast" or "Dash" or "Hit"
                 || star && trigger is "Block" or "Idle")
@@ -224,6 +253,9 @@ internal static class NShinGetterSpriteAnimationStateMachine
 
     private sealed class State
     {
+        public int ActionVersion;
+        public ShinGetterCardBase? FollowupSource;
+        public float FollowupSpeed;
         public bool SignalConnected;
         public bool CardClip;
         public Action<AnimatedSprite2D, string>? PendingHit;
