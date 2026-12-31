@@ -29,6 +29,26 @@ internal sealed partial class NShinGetterSpine : Node2D
     private AnimatedSprite2D _host = null!;
     private string _actorName = "";
     private Node2D? _rig;
+    // V4 timing.json. Only the phase constants and slot names are shared.
+    private static readonly Vector3 BodyPhase = new(0.76f, 0.002f, 0.26f);
+    private static readonly (Vector3 Phase, bool Wing, string[] Slots)[] DivineGroups =
+    {
+        (new Vector3(0.48f, 0.0019f, 0.19f), false,
+            new[] { "horn_near", "horn_far", "face" }),
+        (new Vector3(0.88f, 0.0019f, 0.19f), false,
+            new[] { "arm_near", "arm_far", "shoulder_near", "shoulder_far", "elbow_near", "elbow_far" }),
+        (new Vector3(1.13f, 0.0015f, 0.19f), false,
+            new[] { "forearm_near", "forearm_far", "cuff_near", "palm_near", "palm_far", "fingers_near", "fingers_far", "fin_near", "fin_far" }),
+        (new Vector3(1.24f, 0.00165f, 0.48f), false,
+            new[] { "thigh_near", "thigh_far", "knee_near", "knee_far", "shin_near", "shin_far", "joint_near", "joint_far", "foot_near", "foot_far", "toe_near", "toe_far" }),
+        (new Vector3(1.79f, 0.0011f, 0.28f), true,
+            new[] { "wing_near", "wing_far", "rise_wing_near", "rise_wing_far", "art065_fold", "art012_fold_near", "art012_fold_far" }),
+    };
+    private readonly List<ShaderMaterial> _divineGroups = new();
+    private readonly List<Node2D> _divineSlots = new();
+    private Material? _previousRigMaterial;
+    private bool _coated;
+    internal event Action<float>? DivineSample;
     private Resource? _data;
     private GodotObject? _state;
     private GodotObject? _entry;
@@ -105,6 +125,93 @@ internal sealed partial class NShinGetterSpine : Node2D
         return data;
     }
 
+    // One body material and five slot overrides per actor. Set every phase
+    // before attaching the nodes so the first visible pose is still red.
+    internal static void SetDivineMaterial(AnimatedSprite2D sprite, ShaderMaterial? material)
+    {
+        var driver = sprite.GetNodeOrNull<NShinGetterSpine>(DriverName);
+        const string original = "_shin_getter_pre_divine_material";
+        if (material != null)
+        {
+            if (sprite.Material is { } previous && !sprite.HasMeta(original))
+                sprite.SetMeta(original, previous);
+            material.SetShaderParameter("phase", BodyPhase);
+            material.SetShaderParameter("wing", false);
+            sprite.Material = material;
+        }
+        else
+        {
+            sprite.Material = sprite.HasMeta(original) ? sprite.GetMeta(original).AsGodotObject() as Material : null;
+            if (sprite.HasMeta(original)) sprite.RemoveMeta(original);
+        }
+        driver?.BindDivineMaterial(material);
+    }
+
+    private void BindDivineMaterial(ShaderMaterial? material)
+    {
+        if (!IsInstanceValid(_rig)) return;
+        var rig = _rig;
+        foreach (var slot in _divineSlots)
+        {
+            if (!IsInstanceValid(slot)) continue;
+            slot.Set("normal_material", default(Variant));
+            slot.QueueFree();
+        }
+        _divineSlots.Clear();
+        _divineGroups.Clear();
+        if (material == null)
+        {
+            if (_coated) rig.Set("normal_material", _previousRigMaterial == null
+                ? default(Variant) : _previousRigMaterial);
+            _coated = false;
+            _previousRigMaterial = null;
+            return;
+        }
+
+        if (!_coated) _previousRigMaterial = rig.Get("normal_material").AsGodotObject() as Material;
+        _coated = true;
+        rig.Set("normal_material", material);
+        if (!ClassDB.ClassExists("SpineSlotNode")) return;
+        foreach (var (phase, wing, slots) in DivineGroups)
+        {
+            var group = (ShaderMaterial)material.Duplicate();
+            group.SetShaderParameter("phase", phase);
+            group.SetShaderParameter("wing", wing);
+            _divineGroups.Add(group);
+            foreach (string name in slots)
+            {
+                var slot = (Node2D)ClassDB.Instantiate("SpineSlotNode").AsGodotObject();
+                slot.Set("slot_name", name);
+                slot.Set("normal_material", group);
+                rig.AddChild(slot);
+                _divineSlots.Add(slot);
+            }
+        }
+    }
+
+    internal static void UpdateDivineCoating(AnimatedSprite2D host, ShaderMaterial body, float progress)
+    {
+        if (!IsInstanceValid(host) || host.Material != body) return;
+        var driver = host.GetNodeOrNull<NShinGetterSpine>(DriverName);
+        // The rig already includes the actor's flip and offset. The shader
+        // compares world coordinates before the viewport/camera transform.
+        Vector2 eye = driver?.DivineRig is { } rig && IsInstanceValid(rig)
+            ? rig.Call("get_global_bone_transform", "fx_eye").AsTransform2D().Origin
+            : host.GlobalPosition;
+        float height = Mathf.Abs(host.GlobalScale.Y) * 610f;
+        void Apply(ShaderMaterial coating)
+        {
+            coating.SetShaderParameter("eye_world", eye);
+            coating.SetShaderParameter("height", height);
+            coating.SetShaderParameter("progress", Mathf.Clamp(progress, 0f, 1f));
+        }
+        Apply(body);
+        if (driver != null)
+            foreach (var group in driver._divineGroups) Apply(group);
+    }
+
+    internal Node2D? DivineRig => _showing && _clip == "divine_form" ? _rig : null;
+
     private bool ReadyRig()
     {
         if (_failed) return false;
@@ -127,6 +234,8 @@ internal sealed partial class NShinGetterSpine : Node2D
             _rig.Call("set_update_mode", Manual);
             _rig.Call("set_skeleton_data_res", _data);
             AddChild(_rig);
+            if (_host.Material is ShaderMaterial coating && coating.Shader?.ResourcePath == NShinGetterStaticVisuals.DivineShader)
+                BindDivineMaterial(coating);
             _state = _rig.Call("get_animation_state").AsGodotObject()
                 ?? throw new InvalidOperationException("No Spine animation state");
             return true;
@@ -220,6 +329,7 @@ internal sealed partial class NShinGetterSpine : Node2D
         if (wanted == "thunder" && !_thunderReleased) seconds = Math.Min(seconds, ThunderRelease);
         _entry!.Call("set_track_time", seconds);
         _rig.Call("update_skeleton", 0f);
+        if (wanted == "divine_form") DivineSample?.Invoke(seconds);
         if (wanted == "getter_beam") UpdateBeam();
         _ray?.Sample(seconds);
         PlayCue(seconds);
@@ -250,6 +360,7 @@ internal sealed partial class NShinGetterSpine : Node2D
             ("SGC_PoseidonThunder", "ShinDragon") => "thunder",
             ("SGC_TomahawkFury" or "SGC_ExpansionStrike", _) => "combo_attack",
             ("SGC_ShinForm", "GetterOne" or "GetterTwo" or "GetterThree") => "evolve_dragon",
+            ("SGC_DivineForm", "GetterOne") => "divine_form",
             _ => null
         };
         return clip is null or "attack" or "cast" or "cyclone" ? clip : Prepare(sprite, clip);

@@ -83,7 +83,7 @@ def sequence_contract(source: str) -> None:
     create = block(source, "public static NShinGetterStarSlashSequence? TryCreate(")
     for token in ("NonInteractiveMode.IsActive", "CombatManager.Instance.IsOverOrEnding", "player.Creature.IsDead",
                   "FastModeType.Instant", "player.Creature.HasPower<SGP_ShinForm>()",
-                  "player.Creature.HasPower<SGP_ShinGetterOne>()", "IsControlling(sprite)",
+                  "SGP_DivineGetter.CountsAsOne(player.Creature)", "IsControlling(sprite)",
                   "NShinGetterShiningSparkSequence.IsControlling(sprite)", "if (data == null) return null;",
                   "sprite.SetMeta(OwnerMeta, sequence.GetInstanceId());", "sprite.AddChild(sequence);",
                   "sequence._prepared = sequence.Phase(0f, data.HoldTime);"):
@@ -196,7 +196,7 @@ def voice_contract(source: str) -> None:
         has(source, token, "066/067 independent codes/audio/history bits")
     prep = block(source, "internal static Task TryPlayStarSlashPreparation(")
     ordered(prep, ["card is not SGC_StarSlash", "player.Creature.HasPower<SGP_ShinForm>()",
-                   "ShinGetterVoiceCue.StarSlashDragonPreparation", "player.Creature.HasPower<SGP_ShinGetterOne>()",
+                   "ShinGetterVoiceCue.StarSlashDragonPreparation", "SGP_DivineGetter.CountsAsOne(player.Creature)",
                    "ShinGetterVoiceCue.StarSlashOnePreparation", "TryPlayOneTime"], "Actual form priority, existing three-mode claim policy")
     require("HasForm(" not in prep, "Dragon compatibility must not misroute preparation to one")
     has(prep, "return state.StarSlashPreparationDone?.Task ?? Task.CompletedTask;", "Real playback task or no-wait fallback")
@@ -299,6 +299,9 @@ def delivered_contract(document: dict, delivery: dict, count: int, hold_source: 
 
 
 def source_checks() -> int:
+    has(read("src/Models/Powers/SGP_DivineGetter.cs"),
+        "CountsAsOne(Creature creature) => creature.HasPower<SGP_ShinGetterOne>() || creature.HasPower<SGP_DivineGetter>();",
+        "The One and Divine forms must both retain the One sequence and voice")
     sources = {CARD: read(CARD), SEQUENCE: read(SEQUENCE), DATA: read(DATA), VOICE: read(VOICE)}
     for path, gate in ((CARD, card_contract), (SEQUENCE, sequence_contract), (VOICE, voice_contract), (DATA, data_contract)):
         gate(sources[path])

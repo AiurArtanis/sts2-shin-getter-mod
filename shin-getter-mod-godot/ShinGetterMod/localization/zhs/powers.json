@@ -5,6 +5,8 @@
   "S_G_P_SHIN_GETTER_TWO.description": "二号机形态。变形进入该形态时获得1层再生；能量上限+1，额外抽1张牌，从卡牌获得的格挡减半。",
   "S_G_P_SHIN_GETTER_THREE.title": "三号机",
   "S_G_P_SHIN_GETTER_THREE.description": "三号机形态。变形进入该形态时获得1层覆甲；失去2点力量和2点敏捷；获得格挡时，获得1层覆甲。",
+  "S_G_P_DIVINE_GETTER.title": "神盖塔",
+  "S_G_P_DIVINE_GETTER.description": "视作一号机。失去变形能力，自动打出抽到的“盖塔”卡牌。获得[getter_ray]进化[/getter_ray]时，同步获得等量的[gold]力量[/gold]。",
   "S_G_P_SHIN_FORM.title": "真化形态",
   "S_G_P_SHIN_FORM.description": "真盖塔龙形态。能量上限+1，额外抽1张牌，力量和敏捷-2；获得格挡时，获得1层覆甲，并同时视作一号机、二号机和三号机。",
   "S_G_P_FIGHTING_SPIRIT.title": "斗志",
