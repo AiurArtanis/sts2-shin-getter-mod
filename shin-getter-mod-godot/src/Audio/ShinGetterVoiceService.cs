@@ -550,6 +550,7 @@ internal static class ShinGetterVoiceService
         if (!TryPlayOneTime(player, Lines[ShinGetterVoiceCue.ShiningSpark], out float durationSeconds))
             return;
 
+        NShinGetterSparkSubtitleFollower.BindDragonCast(state.CurrentSubtitle, player.Creature, release: false);
         state.ShouldPlayShiningSparkFollowUp = true;
         await Cmd.Wait(durationSeconds);
     }
@@ -561,8 +562,12 @@ internal static class ShinGetterVoiceService
             return;
 
         state.ShouldPlayShiningSparkFollowUp = false;
+        var fading = state.CurrentSubtitle;
         if (TryPlayLine(player, Lines[ShinGetterVoiceCue.SparkFollowUp], out float durationSeconds, ignoreRequiredForm: true))
+        {
+            NShinGetterSparkSubtitleFollower.BindDragonCast(state.CurrentSubtitle, player.Creature, release: true, fading);
             await Cmd.Wait(durationSeconds);
+        }
     }
 
     internal static void OnEnemySummoned(Creature creature)
@@ -1171,6 +1176,8 @@ internal static class ShinGetterVoiceService
         if (localizationKey is "SHIN_GETTER.voice.shining" or "SHIN_GETTER.voice.spark")
             NShinGetterSparkSubtitleFollower.Attach(subtitle, player.Creature,
                 enlarge: localizationKey == "SHIN_GETTER.voice.spark");
+        else if (localizationKey == "SHIN_GETTER.voice.stonerSunshine")
+            NShinGetterSunshineSubtitle.Attach(subtitle, player.Creature, () => state.CurrentSubtitle == subtitle);
         state.CurrentSubtitle = subtitle;
         int generation = ++state.SubtitleGeneration;
         float displaySeconds = category == VoicePlaybackCategory.Opening
