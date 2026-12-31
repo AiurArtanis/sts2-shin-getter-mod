@@ -2,7 +2,7 @@ v1.5.0
 For game version 0.111.1 (stable).
 
 Gameplay:
-- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 - Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 
 Bug Fixes:

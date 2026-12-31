@@ -41,7 +41,7 @@ Ki supports several high-impact effects. Evolution and Radiation create addition
 
 Version `v1.5.0` includes:
 
-- **82 cards** (including event and generated cards) spanning four forms and several core mechanics
+- **83 cards** (including event and generated cards) spanning four forms and several core mechanics
 - **16 relics**, **7 potions**, and **2 enchantments**
 - **Event Invasions**, **1 exclusive event**, and dedicated Ancient dialogue; the fourth wave adds 20 Shin Getter routes across 15 base-game events
 - Simplified Chinese, English, and Japanese localization
@@ -59,7 +59,7 @@ For game version 0.111.1 (stable).
 
 ### Gameplay
 
-- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 - Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 
 ### Bug Fixes

@@ -8,7 +8,7 @@
 
 ### 玩法
 
-- 「盖塔曼陀罗」新增铁盖塔和盖塔 Arc 两个分支。「不进化体」和「备用方案」改为事件牌，移出普通卡池。
+- 「盖塔曼陀罗」新增铁盖塔、盖塔 Arc 和新盖塔三个分支。选择新盖塔可获得「神化形态」。「不进化体」和「备用方案」改为事件牌，移出普通卡池。
 - 「不进化体」先获得进化，再封印敌我全体。「备用方案」在一号机形态下额外获得气力，三号机形态下额外获得不屈。
 
 ### BUG 修复
@@ -34,7 +34,7 @@ For game version 0.111.1 (stable).
 
 ### Gameplay
 
-- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 - Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 
 ### Bug Fixes
@@ -60,7 +60,7 @@ For game version 0.111.1 (stable).
 
 ### ゲームプレイ
 
-- 「ゲッターマンダラ」に鉄ゲッターとゲッターアークの分岐を追加しました。「非進化体」と「予備プラン」はイベントカードとなり、通常のカードプールから外れました。
+- 「ゲッターマンダラ」に鉄ゲッター、ゲッターアーク、新ゲッターの3つの分岐を追加しました。新ゲッターを選ぶと「神化形態」を獲得できます。「非進化体」と「予備プラン」はイベントカードとなり、通常のカードプールから外れました。
 - 「非進化体」は進化を得てから敵味方全体を封印します。「予備プラン」は真ゲッター1なら気力、真ゲッター3なら不屈も得られます。
 
 ### 不具合修正
