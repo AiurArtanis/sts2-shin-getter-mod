@@ -186,9 +186,9 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_Acceleration"] = "DashV2",
             ["SGC_GetterFlash"] = "DashV2",
             ["SGC_PetalBreakthrough"] = "DashV2",
+            ["SGC_LigerAssault"] = "DashV2",
             ["SGC_TornadoDrill"] = "DrillAttack",
             ["SGC_SpiralDrill"] = "DrillAttack",
-            ["SGC_LigerAssault"] = "DrillAttack",
             ["SGC_GetterClaw"] = "DrillAttack",
             ["SGC_HurricaneStrike"] = "DrillAttack",
         };
