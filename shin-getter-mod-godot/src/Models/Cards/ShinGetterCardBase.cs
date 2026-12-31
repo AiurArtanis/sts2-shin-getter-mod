@@ -75,6 +75,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["精神指令卡"] = _ => CustomTip("SHIN_GETTER_SPIRIT_COMMAND"),
             ["专属形态卡"] = _ => CustomTip("SHIN_GETTER_FORM_CARD"),
             ["真盖塔龙"] = _ => HoverTipFactory.FromPower<SGP_ShinForm>(),
+            ["神盖塔"] = _ => HoverTipFactory.FromPower<SGP_DivineGetter>(),
             ["叠加"] = _ => CustomTip("SHIN_GETTER_STACK"),
         };
 
@@ -156,6 +157,7 @@ public abstract class ShinGetterCardBase : CardModel
             ["SGC_DrillMissile"] = new[] { "真盖塔龙", "分身" },
             ["SGC_BrokenDrill"] = new[] { "衰退", "气力" },
             ["SGC_Annotations"] = new[] { "一号机", "活力", "消耗" },
+            ["SGC_DivineForm"] = new[] { "缓冲", "变形", "神盖塔", "进化", "力量" },
         };
 
     private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> ContextualHoverTipExclusions =
@@ -308,6 +310,7 @@ public abstract class ShinGetterCardBase : CardModel
             "SGC_Jammer",
             "SGC_ShiftStrike",
             "SGC_ShinForm",
+            "SGC_DivineForm",
             "SGC_TacticalRetreat",
         };
 
@@ -613,6 +616,8 @@ public abstract class ShinGetterCardBase : CardModel
     /// </summary>
     protected static ShinGetterForm[] GetCurrentForms(Player player)
     {
+        if (player.Creature.HasPower<SGP_DivineGetter>())
+            return new[] { ShinGetterForm.Getter1 };
         if (!IsShinGetterPlayer(player))
             return Array.Empty<ShinGetterForm>();
 
@@ -727,7 +732,7 @@ public abstract class ShinGetterCardBase : CardModel
             return;
         }
 
-        ShinGetterCardFramePatch.BeginFormTransition(next);
+        ShinGetterCardFramePatch.BeginFormTransition(creature, next);
         Task transformVoiceTask = Task.CompletedTask;
         try
         {
@@ -758,7 +763,7 @@ public abstract class ShinGetterCardBase : CardModel
         }
         finally
         {
-            ShinGetterCardFramePatch.EndFormTransitionAndRefresh();
+            ShinGetterCardFramePatch.EndFormTransitionAndRefresh(creature);
         }
 
         await NotifyTransform(creature);
@@ -769,6 +774,7 @@ public abstract class ShinGetterCardBase : CardModel
     private static bool CanTransformInCombat(Player player) =>
         CombatManager.Instance.IsInProgress
         && !CombatManager.Instance.IsOverOrEnding
+        && !player.Creature.HasPower<SGP_DivineGetter>()
         && !player.Creature.IsDead;
 
     private static async Task NotifyTransform(Creature creature)

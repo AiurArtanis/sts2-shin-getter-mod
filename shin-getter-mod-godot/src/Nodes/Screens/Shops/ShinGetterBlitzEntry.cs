@@ -108,6 +108,7 @@ internal sealed class ShinGetterBlitzEntry : BlitzMerchantEntry
                 yield return Card<SGC_SaintDragonRoar>(player);
                 yield return Card<SGC_AntiEvolution>(player);
                 yield return Card<SGC_BackupPlan>(player);
+                yield return Card<SGC_DivineForm>(player);
                 if (Enchant<SGE_Devolution>(player, "PRIMAL_GETTER", card => card.Type == CardType.Attack) is { } primal)
                     yield return primal;
                 if (Enchant<SGE_Adaptation>(player, "FIRST_EVOLUTION",

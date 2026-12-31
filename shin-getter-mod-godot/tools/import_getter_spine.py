@@ -59,7 +59,7 @@ def restore_idle_leg(rig, author):
             key.update(x=src["x"], y=src["y"])
 
 
-def convert(rig):
+def convert(rig, *, divine_form=None):
     assert rig["skeleton"]["spine"] == "3.8.75"
     rig["skeleton"] = {"spine": "4.2.40"}
     for bone in rig["bones"]:
@@ -101,6 +101,12 @@ def convert(rig):
                         for key in keys:
                             assert not isinstance(key.get("curve"), (float, int))
                         attachments[name] = {"deform": keys}
+    # The new clip was authored directly on the 4.2 rig. Never run its
+    # absolute curves through the 3.8 converter on subsequent exports.
+    if divine_form is not None:
+        assert "divine_form" not in rig["animations"]
+        assert set(divine_form["bones"]) <= {bone["name"] for bone in rig["bones"]}
+        rig["animations"]["divine_form"] = divine_form
     return json.dumps(rig, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
@@ -132,7 +138,9 @@ def main():
         rig = json.loads(original)
         if name == "getter_two":
             restore_idle_leg(rig, json.loads((source.parent / "getter_two.json").read_bytes()))
-        result = convert(rig)
+        source_clip = Path(__file__).resolve().parents[2] / "art_sources/characters/shin_getter/forms/getter_one_divine_form/divine_form.json"
+        divine_form = json.loads(source_clip.read_text(encoding="utf-8")) if name == "getter_one" else None
+        result = convert(rig, divine_form=divine_form)
         (target / (name + ".spjson")).write_text(result, encoding="utf-8", newline="\n")
         atlas(source, target, name)
         print(name, revision, hashlib.sha256(original).hexdigest(), flush=True)

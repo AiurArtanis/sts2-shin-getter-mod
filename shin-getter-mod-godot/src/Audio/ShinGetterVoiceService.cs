@@ -202,6 +202,7 @@ internal static class ShinGetterVoiceService
         new("073", null, "hayato_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatTwo", Category: VoicePlaybackCategory.FatalDamageResponse),
         new("074", null, "benkei_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatThree", Category: VoicePlaybackCategory.FatalDamageResponse),
         new("075", null, "team_musashi_hat.wav", "SHIN_GETTER.voice.musashiHatDragon", Category: VoicePlaybackCategory.FatalDamageResponse),
+        new("076", null, "Ryoma_A3_short.wav", "SHIN_GETTER.voice.divineForm", Category: VoicePlaybackCategory.InterruptingNonCard),
     };
 
     private static readonly IReadOnlyDictionary<ShinGetterVoiceCue, VoiceLine> Lines = VoiceLines
@@ -270,7 +271,7 @@ internal static class ShinGetterVoiceService
             return Task.CompletedTask;
         ShinGetterVoiceCue? cue = player.Creature.HasPower<SGP_ShinForm>()
             ? ShinGetterVoiceCue.StarSlashDragonPreparation
-            : player.Creature.HasPower<SGP_ShinGetterOne>()
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? ShinGetterVoiceCue.StarSlashOnePreparation : null;
         if (cue is not { } value || !TryPlayOneTime(player, Lines[value])) return Task.CompletedTask;
         VoicePlaybackState state = PlaybackStates.GetOrCreateValue(player);
@@ -392,7 +393,7 @@ internal static class ShinGetterVoiceService
     {
         ShinGetterVoiceCue? cue = player.Creature.GetPower<SGP_ShinForm>() != null
             ? ShinGetterVoiceCue.OpenGetOne
-            : player.Creature.GetPower<SGP_ShinGetterOne>() != null
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? ShinGetterVoiceCue.OpenGetOne
                 : player.Creature.GetPower<SGP_ShinGetterTwo>() != null
                     ? ShinGetterVoiceCue.OpenGetTwo
@@ -416,7 +417,7 @@ internal static class ShinGetterVoiceService
                 ShinGetterVoiceCue.StonerArrivalUniteHearts,
                 ShinGetterVoiceCue.StonerArrivalUseSunshine,
             }
-            : player.Creature.GetPower<SGP_ShinGetterOne>() != null
+            : SGP_DivineGetter.CountsAsOne(player.Creature)
                 ? new[]
                 {
                     ShinGetterVoiceCue.StonerArrivalFeelPower,
@@ -458,6 +459,27 @@ internal static class ShinGetterVoiceService
 
     internal static bool AreLowHpThresholdVoicesSuppressed(Player player) =>
         PlaybackStates.GetOrCreateValue(player).LowHpVoiceSuppressionDepth > 0;
+
+    internal static Task PlayDivineTransform(Player player)
+    {
+        if (NonInteractiveMode.IsActive) return Task.CompletedTask;
+        var mode = ShinGetterChunibyoConfigService.Current.VoiceMode;
+        var state = PlaybackStates.GetOrCreateValue(player);
+        if (mode == ShinGetterVoiceMode.Silent || (mode == ShinGetterVoiceMode.OncePerCombat && state.DivinePlayed))
+            return Task.CompletedTask;
+        try
+        {
+            if (!TryPlayLine(player, LinesByCode["076"], out float seconds))
+                return Task.CompletedTask;
+            state.DivinePlayed = true;
+            return Cmd.Wait(seconds);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"Divine Form voice unavailable: {ex.Message}");
+            return Task.CompletedTask;
+        }
+    }
 
     internal static void PlayShinDragonTransform(Player player)
     {
@@ -526,6 +548,7 @@ internal static class ShinGetterVoiceService
     {
         foreach (Player runPlayer in player.RunState.Players)
         {
+            if (PlaybackStates.TryGetValue(runPlayer, out var previous)) previous.DivinePlayed = false;
             if (runPlayer.Character is not ShinGetter)
                 continue;
 
@@ -829,7 +852,7 @@ internal static class ShinGetterVoiceService
     private static ShinGetterVoiceCue[] GetKillVoicePool(Player player)
     {
         if (player.Creature.GetPower<SGP_ShinForm>() != null
-            || player.Creature.GetPower<SGP_ShinGetterOne>() != null)
+            || SGP_DivineGetter.CountsAsOne(player.Creature))
         {
             return RyomaKillPool;
         }
@@ -853,7 +876,7 @@ internal static class ShinGetterVoiceService
 
         if (!LinesByCode.TryGetValue(code, out VoiceLine? line))
         {
-            message = "Usage: sgs <001-047|049-050|052-067|072-075>";
+            message = "Usage: sgs <001-047|049-050|052-067|072-076>";
             return false;
         }
 
@@ -1389,6 +1412,7 @@ internal static class ShinGetterVoiceService
 
     private sealed class VoicePlaybackState
     {
+        public bool DivinePlayed;
         public AudioStreamPlayer? StarSlashPreparationPlayer;
         public TaskCompletionSource<bool>? StarSlashPreparationDone;
         public NSpeechBubbleVfx? StarSlashPreparationSubtitle;

@@ -1,4 +1,4 @@
-"""Audited b0f76260 registry plus issue#238 additions; never accept a count alone."""
+"""Audited b0f76260 registry plus #238 and #279 additions. Never accept a count alone."""
 import re
 
 BASELINE_CARDS = frozenset("""
@@ -26,8 +26,9 @@ ISSUE238_CARDS = frozenset({"SGC_TabletOfTruth", "SGC_TripleCyclone", "SGC_Drill
 def validate_registered_cards(pool):
     entries = re.findall(r"ModelDb\.Card<([^>]+)>\(\)", pool)
     assert len(BASELINE_CARDS) == 77 and len(ISSUE238_CARDS) == 5
-    assert len(entries) == len(set(entries)) == 82, "duplicate/missing card registration"
-    assert set(entries) == BASELINE_CARDS | ISSUE238_CARDS, "baseline 77 card IDs must remain"
-    for model in ISSUE238_CARDS:
+    additions = ISSUE238_CARDS | {"SGC_DivineForm"}
+    assert len(entries) == len(set(entries)) == 83, "duplicate/missing card registration"
+    assert set(entries) == BASELINE_CARDS | additions, "baseline 77 card IDs must remain"
+    for model in additions:
         assert f"not {model}" in pool, f"event/status card entered normal rewards: {model}"
     return entries
