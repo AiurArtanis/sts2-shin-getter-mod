@@ -91,7 +91,7 @@ public sealed class SGR_GoodCitizenCard : ShinGetterRelicBase
         // Only consume a choice granted by this instance, never a permit just obtained in the shop.
         if (player.RunState.GameMode == GameMode.Blitz)
         {
-            if (itemPurchased is not BlitzMerchantEntry blitz || _fundedShop == null
+            if (itemPurchased is ShinGetterBlitzEntry || itemPurchased is not BlitzMerchantEntry blitz || _fundedShop == null
                 || !_fundedShop.TryGetTarget(out var inventory) || !inventory.BlitzEntries.Contains(blitz))
                 return Task.CompletedTask;
         }
