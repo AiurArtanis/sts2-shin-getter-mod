@@ -53,7 +53,7 @@ public sealed class SGC_GetterLanding : ShinGetterCardBase
         {
             await Transform(choiceContext, Owner, this);
         }
-        else
+        else if (!Owner.Creature.HasPower<SGP_DivineGetter>())
         {
             ShinGetterForm[] candidates = new[]
                 {

@@ -59,7 +59,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
 
     public override async Task BeforeCardPlayed(CardPlay cardPlay)
     {
-        if (ReferenceEquals(cardPlay.Card, this) && cardPlay.PlayIndex == 0)
+        if (ReferenceEquals(cardPlay.Card, this) && cardPlay.PlayIndex == 0 && !Owner.Creature.HasPower<SGP_DivineGetter>())
             ShinGetterVoiceService.PlayShinDragonTransform(Owner);
 
         await base.BeforeCardPlayed(cardPlay);
@@ -68,6 +68,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var creature = base.Owner.Creature;
+        if (creature.HasPower<SGP_DivineGetter>()) return;
         if (creature.GetPower<SGP_Seal>() is { } seal)
         {
             seal.FlashBlockedTransform();
@@ -76,7 +77,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
 
         await NShinGetterStaticVisuals.PlayShinFormTransformVfx(creature);
 
-        ShinGetterCardFramePatch.BeginFormTransitionToShinDragon();
+        ShinGetterCardFramePatch.BeginFormTransitionToShinDragon(creature);
         try
         {
             // 移除当前所有形态
@@ -96,7 +97,7 @@ public sealed class SGC_ShinForm : ShinGetterCardBase
         }
         finally
         {
-            ShinGetterCardFramePatch.EndFormTransitionAndRefresh();
+            ShinGetterCardFramePatch.EndFormTransitionAndRefresh(creature);
         }
     }
 

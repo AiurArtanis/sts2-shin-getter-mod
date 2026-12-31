@@ -5,6 +5,8 @@
   "S_G_P_SHIN_GETTER_TWO.description": "Shin Getter 2 form. When you transform into this form, gain 1 Regen; max Energy +1, draw 1 additional card, and Block gained from cards is halved.",
   "S_G_P_SHIN_GETTER_THREE.title": "Shin Getter 3",
   "S_G_P_SHIN_GETTER_THREE.description": "Shin Getter 3 form. When you transform into this form, gain 1 Plating; lose 2 Strength and 2 Dexterity; whenever you gain Block, gain 1 Plating.",
+  "S_G_P_DIVINE_GETTER.title": "God Getter",
+  "S_G_P_DIVINE_GETTER.description": "Counts as Shin Getter 1. You can no longer transform. Automatically play each “Getter” card you draw. Whenever you gain [getter_ray]Evolution[/getter_ray], gain that much [gold]Strength[/gold].",
   "S_G_P_SHIN_FORM.title": "Shin Form",
   "S_G_P_SHIN_FORM.description": "Shin Getter Dragon form. Max Energy +1, draw 1 additional card, Strength and Dexterity -2; whenever you gain Block, gain 1 Plating, and count as Shin Getter 1, Shin Getter 2, and Shin Getter 3.",
   "S_G_P_FIGHTING_SPIRIT.title": "Fighting Spirit",

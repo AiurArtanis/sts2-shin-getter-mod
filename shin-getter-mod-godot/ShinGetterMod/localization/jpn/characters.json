@@ -81,5 +81,6 @@
   "SHIN_GETTER.voice.musashiHatOne": "[red][jitter]ムサシ[/jitter]ーッ！……ふぅ、また死んじまったかと思ったぜ。[/red]",
   "SHIN_GETTER.voice.musashiHatTwo": "[white][jitter]ムサシ[/jitter]！……待て、これ、ただの帽子だろ？[/white]",
   "SHIN_GETTER.voice.musashiHatThree": "[yellow][jitter]ムサシ[/jitter]先輩！[/yellow]",
-  "SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]ムサシ[/jitter]ーッ！[/getter_ray]"
+  "SHIN_GETTER.voice.musashiHatDragon": "[getter_ray][jitter]ムサシ[/jitter]ーッ！[/getter_ray]",
+  "SHIN_GETTER.voice.divineForm": "[red]最後に残るのは、気合と根性だけだ！　[jitter]起きろ！[/jitter]　隼人！　弁慶！[/red]"
 }

@@ -101,7 +101,7 @@ internal static class ShinGetterPowerIconTransitionPatch
 
     internal static bool TryRetainRemovedFormPowerNode(NPowerContainer container, PowerModel power)
     {
-        if (!ShinGetterCardFramePatch.IsFormTransitionActive || !IsShinGetterFormPower(power))
+        if (!IsShinGetterFormPower(power) || !ShinGetterCardFramePatch.IsFormTransitionActive(power.Owner))
             return false;
 
         List<NPower> powerNodes = PowerNodesRef(container);
@@ -117,8 +117,8 @@ internal static class ShinGetterPowerIconTransitionPatch
 
     internal static bool TryReuseRetainedFormPowerNode(NPowerContainer container, PowerModel power)
     {
-        if (!ShinGetterCardFramePatch.IsFormTransitionActive
-            || !IsShinGetterFormPower(power)
+        if (!IsShinGetterFormPower(power)
+            || !ShinGetterCardFramePatch.IsFormTransitionActive(power.Owner)
             || !RetainedFormPowerNodes.TryGetValue(container, out RetainedFormPowerNode? retained)
             || retained == null
             || !GodotObject.IsInstanceValid(retained.Node))
@@ -160,7 +160,7 @@ internal static class ShinGetterPowerIconTransitionPatch
     }
 
     internal static bool IsShinGetterFormPower(PowerModel power) =>
-        power is SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm;
+        power is SGP_ShinGetterOne or SGP_ShinGetterTwo or SGP_ShinGetterThree or SGP_ShinForm or SGP_DivineGetter;
 
     private sealed record RemovedFormIconCache(Texture2D Icon);
     private sealed record RetainedFormPowerNode(NPower Node);
