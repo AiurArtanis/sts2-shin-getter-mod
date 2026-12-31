@@ -1,0 +1,108 @@
+{
+  "id": "divine_form",
+  "duration": 3.2,
+  "fps": 60,
+  "frames": 192,
+  "markers": {
+    "eyes": 0.22,
+    "face": 0.48,
+    "chest": 0.85,
+    "arms": 1.23,
+    "knees": 1.55,
+    "feet": 1.68,
+    "coil": 1.99,
+    "release": 2.1,
+    "crest": 2.19,
+    "land": 2.76,
+    "axe": 3.04,
+    "idle": 3.2
+  },
+  "time_profile": "[onset, seconds_per_host_unit, max_delay, slots]",
+  "groups": {
+    "head": [
+      0.48,
+      0.0019,
+      0.19,
+      [
+        "horn_near",
+        "horn_far",
+        "face"
+      ]
+    ],
+    "body": [
+      0.76,
+      0.002,
+      0.26,
+      [
+        "neck",
+        "chest",
+        "core",
+        "abdomen",
+        "pelvis",
+        "hip_near"
+      ]
+    ],
+    "upper": [
+      0.88,
+      0.0019,
+      0.19,
+      [
+        "arm_near",
+        "arm_far",
+        "shoulder_near",
+        "shoulder_far",
+        "elbow_near",
+        "elbow_far"
+      ]
+    ],
+    "lower": [
+      1.13,
+      0.0015,
+      0.19,
+      [
+        "forearm_near",
+        "forearm_far",
+        "cuff_near",
+        "palm_near",
+        "palm_far",
+        "fingers_near",
+        "fingers_far",
+        "fin_near",
+        "fin_far"
+      ]
+    ],
+    "legs": [
+      1.24,
+      0.00165,
+      0.48,
+      [
+        "thigh_near",
+        "thigh_far",
+        "knee_near",
+        "knee_far",
+        "shin_near",
+        "shin_far",
+        "joint_near",
+        "joint_far",
+        "foot_near",
+        "foot_far",
+        "toe_near",
+        "toe_far"
+      ]
+    ],
+    "wings": [
+      1.79,
+      0.0011,
+      0.28,
+      [
+        "wing_near",
+        "wing_far",
+        "rise_wing_near",
+        "rise_wing_far",
+        "art065_fold",
+        "art012_fold_near",
+        "art012_fold_far"
+      ]
+    ]
+  }
+}

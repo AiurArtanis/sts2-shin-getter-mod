@@ -44,8 +44,9 @@ for(const [actor,tag] of Object.entries(tags)){
  const old=new legacy.Skeleton(data), now=new modern.Skeleton(m);
  // The legacy exports predate issue#343. Account for exactly the approved extra tracks.
  const rays=['saint_dragon_roar','getter_will','getter_ray_overflow','getter_nova'];
- const extras=actor==='getter_one'?[...rays,...rays.map(k=>'divine_'+k)]:actor==='shin_getter_dragon'?rays:[];
+ const extras=actor==='getter_one'?[...rays,...rays.map(k=>'divine_'+k),'divine_form']:actor==='shin_getter_dragon'?rays:[];
  assert.deepEqual(m.animations.map(a=>a.name).sort(),[...data.animations.map(a=>a.name),...extras].sort());
+ if(actor==='getter_one')assert(Math.abs(m.findAnimation("divine_form").duration-3.2)<1e-5);
  const sourceKeys=JSON.parse(read(src+'.json')).animations;
  const outputKeys=JSON.parse(read(dst+'.spjson')).animations;
  const report=checks[actor]={clips:{},bones:data.bones.length,pages:a.pages.length};

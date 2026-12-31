@@ -77,7 +77,7 @@ internal partial class NShinGetterStarSlashSequence : Node2D
             || player.Creature.IsDead || SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
             return null;
         bool dragon = player.Creature.HasPower<SGP_ShinForm>();
-        if (!dragon && !player.Creature.HasPower<SGP_ShinGetterOne>()) return null;
+        if (!dragon && !SGP_DivineGetter.CountsAsOne(player.Creature)) return null;
         var room = NCombatRoom.Instance;
         var node = room?.GetCreatureNode(player.Creature);
         var sprite = node?.Visuals.GetNodeOrNull<AnimatedSprite2D>(dragon ? "Visuals/ShinDragon" : "Visuals/GetterOne");

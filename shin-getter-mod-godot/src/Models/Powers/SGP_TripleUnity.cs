@@ -38,7 +38,7 @@ public sealed class SGP_TripleUnity : PowerModel
     public override async Task AfterCardPlayed(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var card = cardPlay.Card;
-        if (card.Owner.Creature != base.Owner || Amount <= 0)
+        if (card.Owner.Creature != base.Owner || Amount <= 0 || Owner.HasPower<SGP_DivineGetter>())
             return;
 
         var data = GetInternalData<Data>();

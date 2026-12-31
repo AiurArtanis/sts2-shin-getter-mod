@@ -112,6 +112,7 @@ public sealed class SGE_GetterMandala : EventModel
 
         options.Add(CardReward<SGC_AntiEvolution>("IRON_GETTER"));
         options.Add(CardReward<SGC_BackupPlan>("GETTER_ARC"));
+        options.Add(CardReward<SGC_DivineForm>("NEW_GETTER"));
         return options;
     }
 

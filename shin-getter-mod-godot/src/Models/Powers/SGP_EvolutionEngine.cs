@@ -31,6 +31,7 @@ public sealed class SGP_EvolutionEngine : PowerModel
         if (power is not SGP_Evolution
             || power.Owner != Owner
             || amount == 0m
+            || Owner.HasPower<SGP_DivineGetter>()
             || Owner.IsDead
             || Owner.Player is not { } player)
         {
