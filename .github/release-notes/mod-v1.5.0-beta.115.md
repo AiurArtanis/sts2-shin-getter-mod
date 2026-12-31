@@ -8,7 +8,7 @@
 
 ### 玩法
 
-- 「盖塔曼陀罗」新增铁盖塔和盖塔 Arc 两个分支。「不进化体」和「备用方案」改为事件牌，移出普通卡池。
+- 「盖塔曼陀罗」新增铁盖塔、盖塔 Arc 和新盖塔三个分支。选择新盖塔可获得「神化形态」。「不进化体」和「备用方案」改为事件牌，移出普通卡池。
 - 「不进化体」先获得进化，再封印敌我全体。「备用方案」在一号机形态下额外获得气力，三号机形态下额外获得不屈。
 - 极速模式：商店新增真盖塔专属选项，第二幕起的宝箱有机会额外开出专属遗物。「良好市民证」不再免单，改为每幕可多选 1 项商人奖励。
 
@@ -37,7 +37,7 @@ For game version 0.115.0 Beta.
 
 ### Gameplay
 
-- Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+- Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 - Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 - In Blitz, merchants offer a Shin Getter option. Starting in Act 2, chests can also grant an extra Shin Getter relic. Good Citizen Card lets you choose one extra merchant reward per act instead of making a purchase free.
 
@@ -66,7 +66,7 @@ For game version 0.115.0 Beta.
 
 ### ゲームプレイ
 
-- 「ゲッターマンダラ」に鉄ゲッターとゲッターアークの分岐を追加しました。「非進化体」と「予備プラン」はイベントカードとなり、通常のカードプールから外れました。
+- 「ゲッターマンダラ」に鉄ゲッター、ゲッターアーク、新ゲッターの3つの分岐を追加しました。新ゲッターを選ぶと「神化形態」を獲得できます。「非進化体」と「予備プラン」はイベントカードとなり、通常のカードプールから外れました。
 - 「非進化体」は進化を得てから敵味方全体を封印します。「予備プラン」は真ゲッター1なら気力、真ゲッター3なら不屈も得られます。
 - ブリッツでは商人に真ゲッター専用の選択肢が加わり、第2幕以降は宝箱から専用レリックを追加で入手できることがあります。「良き市民証」は初回の購入が無料になる代わりに、各幕で商人の報酬をもう1つ選べます。
 

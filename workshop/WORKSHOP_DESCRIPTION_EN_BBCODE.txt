@@ -7,7 +7,7 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [h2]v1.5.0-beta.115 · What's New[/h2]
 [b]Gameplay[/b]
 [list]
-[*]Getter Mandala has two new paths: Iron Getter and Getter Arc. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
+[*]Getter Mandala has three new paths: Iron Getter, Getter Arc, and New Getter. Choose New Getter to gain Divine Form. Anti-Evolution Body and Backup Plan are now event cards and no longer appear in the regular card pool.
 [*]Anti-Evolution Body now grants Evolution before applying Seal to all allies and enemies. Backup Plan now also grants Ki in Shin Getter 1 and Persist in Shin Getter 3.
 [*]In Blitz, merchants offer a Shin Getter option. Starting in Act 2, chests can also grant an extra Shin Getter relic. Good Citizen Card lets you choose one extra merchant reward per act instead of making a purchase free.
 [/list]
@@ -56,4 +56,4 @@ Pilot Shin Getter up the Spire. Switch between four forms and make transformatio
 [*][b]Battle presentation:[/b] Form animations, attack effects, and character voices bring Getter's combat style to life. Chunibyo Config offers selectable BGM, including “Fragment of the Emperor”.
 [/list]
 
-Includes 82 cards (including event and generated cards), 16 relics, 7 potions, and 2 enchantments. Available in Simplified Chinese, English, and Japanese.
+Includes 83 cards (including event and generated cards), 16 relics, 7 potions, and 2 enchantments. Available in Simplified Chinese, English, and Japanese.
