@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.5.0-beta.115",
+    "date": "2026-12-31",
+    "localization_key": "SHIN_GETTER_CHUNIBYO.UPDATE.v1_5_0"
+  },
+  {
     "version": "v1.4.1-beta.115",
     "date": "2026-12-17",
     "localization_key": "SHIN_GETTER_CHUNIBYO.UPDATE.v1_4_1"
